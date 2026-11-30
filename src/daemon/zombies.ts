@@ -28,7 +28,11 @@ const isRepo = (path: string) => existsSync(join(path, '.git'))
  */
 export function devTreeRoot(table: Map<number, ProcInfo>, proc: ProcInfo): ProcInfo {
   let top = proc
-  for (let parent = table.get(top.ppid); parent && parent.pid > 4 && parent !== top; parent = table.get(top.ppid)) {
+  // Windows reuses PIDs: a dead parent's PID taken by a descendant makes a cycle (A -> B -> A), which looped forever
+  // here and froze the daemon.
+  const seen = new Set([proc.pid])
+  for (let parent = table.get(top.ppid); parent && parent.pid > 4 && !seen.has(parent.pid); parent = table.get(top.ppid)) {
+    seen.add(parent.pid)
     if (APPS.test(parent.name) || isInteractiveShell(parent)) break
     top = parent
   }

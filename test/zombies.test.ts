@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { State } from '../src/api.js'
-import { findZombies, leftOverOf } from '../src/daemon/zombies.js'
+import { devTreeRoot, findZombies, leftOverOf } from '../src/daemon/zombies.js'
 import type { ProcInfo } from '../src/procs.js'
 
 const table = (procs: Array<[number, number, string, string]>) =>
@@ -73,5 +73,15 @@ est.js start --watch`],
     const idle = z.map((p) => ({ ...p, ports: [] }))
     expect(leftOverOf(idle, 'C:/Git/ws/web', 'pnpm dev').map((p) => p.pid)).toEqual([11])
     expect(leftOverOf(idle, 'C:/Git/ws/web', 'pnpm start:dev')).toEqual([])
+  })
+})
+
+describe('devTreeRoot', () => {
+  it('stops on a parent cycle (a dead parent PID reused by a descendant)', () => {
+    const t = table([
+      [100, 101, 'node.exe', 'node vite.js'],
+      [101, 100, 'cmd.exe', 'cmd.exe /d /s /c "pnpm dev"'],
+    ])
+    expect(devTreeRoot(t, t.get(100)!).pid).toBe(101)
   })
 })
