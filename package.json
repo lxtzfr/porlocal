@@ -17,6 +17,7 @@
     "dashboard:dev": "cd dashboard && vite dev",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p dashboard/tsconfig.json",
     "test": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs",
     "wt": "wt"
   },
   "engines": {

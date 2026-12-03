@@ -4,6 +4,27 @@ Optional local dev helper for Windows: it leases ports, launches and supervises 
 device port mappings (`adb reverse`) and shows everything in a dashboard. A project never needs it: it runs with a plain
 `pnpm dev` (the declared port) and porlocal only fills the same `.env.local` block `pnpm wt env` writes.
 
+![porlocal: a card per project, what runs and its ports](https://porlocal.lxtz.fr/screenshots/home.png)
+
+More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
+
+## Features
+
+- **Ports**: each service gets its declared port when free, another one when not (said, never silently), and every
+  `.env.local` reading it is rewritten; `porlocal ports` shows who holds each port.
+- **Supervised dev servers**: started by `porlocal run` / `up` or from the dashboard, they stop when the terminal, IDE or
+  Claude Code session that started them ends (30 s grace), unless kept; they outlive a daemon restart.
+- **Dashboard** (`porlocal dashboard`, served by the daemon on `127.0.0.1:4780`, pushed live):
+  - a card per project: what runs, its ports one click away, how many things need a look; idle projects as small
+    cards;
+  - an org with a workspace repo (`acme/workspace`) is one project with all its repos, named by that repo's
+    `*.code-workspace`, else the org; elsewhere, repos linked by their env and a ticket's worktree slots go together;
+  - a page per project: its issues first (a port taken, a stale `.env.local`, a crash, an owner gone, a dev server
+    started by hand), then its repos and their env links, one line per service with start / stop / restart / logs;
+  - live logs, light and dark themes.
+- **Devices**: `adb reverse` mappings kept for every connected phone, re-applied when it reconnects.
+- **Tray icon** (Windows): green, yellow or grey, a balloon when something changes, the dashboard on click.
+
 ## Install
 
 `pnpm install`, `pnpm build`, then `pnpm link --global` for the `porlocal` command. `porlocal --help` lists every command.
@@ -52,3 +73,14 @@ Do not add a `porlocal` script to a project's `package.json`: the tool is option
 `porlocal logs <service> -f`, `porlocal stop|restart <service>`, `porlocal dashboard`, `porlocal daemon autostart on`
 (daemon and tray icon at login). A service stops when the terminal, IDE or Claude Code session that started it ends
 (30 s grace); `porlocal keep <service>` detaches it from its owner.
+
+## Development
+
+- `pnpm build` (the CLI and daemon in `dist/`, then the dashboard in `dist/dashboard/`), `pnpm test`, `pnpm typecheck`;
+  `pnpm dashboard:dev` for the dashboard with hot reload (Vite on 4090, `/api` proxied to the daemon).
+- `docs/` is the showcase page, published by GitHub Pages on [porlocal.lxtz.fr](https://porlocal.lxtz.fr);
+  `pnpm screenshots` retakes its screenshots on a made-up machine (after `pnpm build`, needs Chrome or Edge).
+
+## License
+
+[MIT](LICENSE.md)

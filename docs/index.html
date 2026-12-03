@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>porlocal: your local dev servers, ports and devices in one place</title>
+<meta name="description" content="A local dev helper: it leases ports, launches and supervises the dev servers of your projects, maps device ports and shows it all in a dashboard. Projects never need it.">
+<meta property="og:title" content="porlocal">
+<meta property="og:description" content="Your local dev servers, their ports and your devices, in one dashboard.">
+<meta property="og:image" content="https://porlocal.lxtz.fr/screenshots/home.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #101113;
+    --panel: #1a1b1e;
+    --line: #2c2e33;
+    --text: #e9ecef;
+    --muted: #9ba1a8;
+    --accent: #228be6;
+    --teal: #12b886;
+    --yellow: #fab005;
+    --orange: #fd7e14;
+    --red: #fa5252;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); }
+  .brand img { width: 28px; height: 28px; }
+  nav .links { display: flex; gap: 22px; font-size: 15px; }
+  nav .links a { color: var(--muted); }
+
+  header.hero { padding: 64px 0 40px; text-align: center; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.02em; }
+  .hero h1 span {
+    background: linear-gradient(90deg, var(--accent), var(--teal));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p { color: var(--muted); font-size: 19px; max-width: 660px; margin: 0 auto 30px; }
+  .cta { display: inline-flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; border: 1px solid var(--line); color: var(--text); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:hover { text-decoration: none; filter: brightness(1.1); }
+
+  /* Service states as the dashboard shows them: a dot, then words. */
+  .states { display: flex; gap: 22px; justify-content: center; margin: 28px 0 0; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+  .states span { display: inline-flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .states code { color: var(--accent); }
+
+  .shot {
+    margin: 48px auto 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--panel);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  section { padding: 80px 0 0; }
+  section h2 { font-size: 30px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  section .lead { color: var(--muted); margin: 0 0 32px; max-width: 700px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .feature { display: grid; grid-template-columns: 1fr 1.5fr; gap: 40px; align-items: center; margin-bottom: 64px; }
+  .feature.flip { grid-template-columns: 1.5fr 1fr; }
+  .feature.flip .text { order: 2; }
+  .feature .shot { margin: 0; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); }
+  .feature h3 { font-size: 22px; margin: 0 0 10px; }
+  .feature ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  .feature li { margin: 4px 0; }
+
+  .install { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 32px; }
+  .install ol { margin: 0 0 16px; padding-left: 20px; color: var(--muted); }
+  .install li { margin: 8px 0; }
+  pre { margin: 8px 0 0; padding: 14px 16px; background: #0b0c0e; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 14px; line-height: 1.5; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; background: #0b0c0e; border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; color: var(--text); font-size: 14px; }
+  pre code { background: none; border: 0; padding: 0; }
+
+  footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 800px) {
+    .feature, .feature.flip { grid-template-columns: 1fr; }
+    .feature.flip .text { order: 0; }
+    nav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="icon.svg" alt="">porlocal</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#tour">Tour</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/lxtzfr/porlocal">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>Every dev server you run,<br><span>anchored in one place</span></h1>
+    <p>porlocal leases ports, launches and supervises the dev servers of your projects, maps your phone's ports, and shows it all in a dashboard. Your projects never need it: they still run with a plain <code>pnpm dev</code>.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Install</a>
+      <a class="btn" href="https://github.com/lxtzfr/porlocal">View on GitHub</a>
+    </div>
+    <div class="states">
+      <span><i class="dot" style="background: var(--teal)"></i>api ready <code>:4310</code></span>
+      <span><i class="dot" style="background: var(--yellow)"></i>web starting</span>
+      <span><i class="dot" style="background: var(--orange)"></i>node.exe by hand</span>
+      <span><i class="dot" style="background: var(--red)"></i>owner gone · stops in 12s</span>
+    </div>
+    <div class="shot"><img src="screenshots/home.png" alt="The porlocal dashboard: a card per project, what runs and its ports"></div>
+  </header>
+
+  <section id="features">
+    <h2>Stop juggling terminals and ports</h2>
+    <p class="lead">Five projects, two worktrees, a database in Docker and a phone on USB: porlocal knows which port each one got, who started it, and what is wrong.</p>
+    <div class="grid">
+      <div class="card"><h3><i class="dot" style="background: var(--accent)"></i>Ports that never clash</h3><p>Each service gets its declared port when free, another one when not, said out loud, and every <code>.env.local</code> that reads it is rewritten.</p></div>
+      <div class="card"><h3><i class="dot" style="background: var(--teal)"></i>Supervised dev servers</h3><p>Started from the CLI or the dashboard, they stop when the terminal, IDE or agent that started them goes away, after a grace delay.</p></div>
+      <div class="card"><h3><i class="dot" style="background: var(--yellow)"></i>Projects, not processes</h3><p>Repos linked by their env, an org's repos, a ticket's worktree slots: shown together, as one project with its own page.</p></div>
+      <div class="card"><h3><i class="dot" style="background: var(--red)"></i>What needs a look, first</h3><p>A port taken, a stale <code>.env.local</code>, a crash, a server started by hand and forgotten: listed, one click from its line.</p></div>
+      <div class="card"><h3><i class="dot" style="background: var(--orange)"></i>Devices on USB</h3><p><code>adb reverse</code> mappings kept for every connected phone, put back when it reconnects.</p></div>
+      <div class="card"><h3><i class="dot" style="background: var(--muted)"></i>Optional, always</h3><p>It only fills the <code>.env.local</code> block <code>pnpm wt env</code> writes: a clone without porlocal runs exactly the same.</p></div>
+    </div>
+  </section>
+
+  <section id="tour">
+    <h2>A quick tour</h2>
+    <p class="lead">Screenshots of the dashboard on a made-up machine (<code>pnpm screenshots</code>): an "Acme" org of four repos and a ticket slot, a blog, a phone.</p>
+
+    <div class="feature">
+      <div class="text">
+        <h3>A page per project</h3>
+        <ul>
+          <li>Its issues first, each one scrolling to its line</li>
+          <li>Its repos with their env links: <code>API_URL → api :4310</code></li>
+          <li>One line per service: state, port, uptime, and the same actions at the same place</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="screenshots/project.png" alt="A project's page: its repos and their services"></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="text">
+        <h3>Logs, live</h3>
+        <ul>
+          <li>A service's log streamed as it is written</li>
+          <li>Follows the end, stops following when you scroll up</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="screenshots/logs.png" alt="A service's live log in the dashboard"></div>
+    </div>
+
+    <div class="feature">
+      <div class="text">
+        <h3>Everything to look at</h3>
+        <ul>
+          <li>The header counts what needs a look on the whole machine</li>
+          <li>Each issue opens its project's page, on its line</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="screenshots/issues.png" alt="The list of issues from the header"></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="text">
+        <h3>Light or dark</h3>
+        <ul>
+          <li>Follows your system, or the toggle in the header</li>
+          <li>A tray icon too (Windows): green, yellow or grey at a glance</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="screenshots/project-light.png" alt="The dashboard in the light theme"></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="install">
+      <h2>Install</h2>
+      <ol>
+        <li>Clone it, then <code>pnpm install</code>, <code>pnpm build</code> and <code>pnpm link --global</code> for the <code>porlocal</code> command.</li>
+        <li>Declare a project's dev servers in its <code>package.json</code>:
+<pre><code>"localDev": {
+  "services": { "web": { "port": 3000, "run": "pnpm dev" } },
+  "env": { "PORT": "{port:web}" }
+}</code></pre></li>
+        <li><code>porlocal up</code> in the project (or <code>porlocal run web</code>), then <code>porlocal dashboard</code>.</li>
+        <li><code>porlocal daemon autostart on</code>: the daemon and its tray icon at login (Windows).</li>
+      </ol>
+      <p style="color: var(--muted); margin: 0">Every command: <code>porlocal --help</code>. The details are in the <a href="https://github.com/lxtzfr/porlocal#readme">README</a>.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>porlocal · MIT license</span>
+    <a href="https://github.com/lxtzfr/porlocal">github.com/lxtzfr/porlocal</a>
+  </footer>
+</div>
+</body>
+</html>
