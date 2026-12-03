@@ -2,26 +2,3 @@ node_modules/
 dist/
 .env
 *.log
-
-# my-stack:local:start
-# Managed by my-stack (`my-stack update`): do not edit inside this block.
-/.claude/skills/lxtzfr-commit/SKILL.md
-/.claude/skills/lxtzfr-dev-services/SKILL.md
-/.claude/skills/lxtzfr-my-stack/SKILL.md
-/.claude/skills/lxtzfr-sentry/SKILL.md
-/.claude/skills/lxtzfr-slot/SKILL.md
-/.claude/skills/lxtzfr-ticket/SKILL.md
-/claude/my-stack/core/CLAUDE.md
-# my-stack:local:end
-
-# my-stack:core:.gitignore:start
-# Managed by my-stack (`my-stack update`): do not edit inside this block.
-# IDE and editor folders: per-machine settings, never project config
-.vscode/
-.idea/
-.vs/
-.fleet/
-
-# Ports, links and slot database of this checkout, generated (`pnpm wt env`, a port supervisor): never committed
-.env.local
-# my-stack:core:.gitignore:end

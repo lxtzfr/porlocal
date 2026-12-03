@@ -52,15 +52,3 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
   daemon stop`, the next command starts the new one; what it launched keeps running). The daemon runs `dist/`: a stale
   build hides the fix (a "fixed" bug that still happens is a stale daemon first).
 - Paths go through `normalize()` (realpath, `/`): git prints long paths, a cwd may be a Windows 8.3 short one.
-
-<!-- my-stack:core:conventions:start -->
-<!-- Managed by my-stack (`my-stack update`): do not edit inside this block. -->
-@claude/my-stack/core/CLAUDE.md
-<!-- my-stack:core:conventions:end -->
-
-<!-- my-stack:local:start -->
-<!-- Managed by my-stack (`my-stack update`): do not edit inside this block. -->
-my-stack copies not committed (`my-stack.json` `local`): `core`.
-When one is missing (fresh clone: no `claude/my-stack/<kit>/`), say so before any task: `my-stack restore`
-rewrites them (needs the my-stack clone).
-<!-- my-stack:local:end -->
