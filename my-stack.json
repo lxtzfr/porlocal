@@ -1,18 +1,19 @@
 {
   "kits": {
     "core": {
-      "sha": "f6d5b3ba5243536d1bd950f484ee6ced1e1c664d"
+      "sha": "8e28be88608b3e8f30dd80a2596defcd21995d4d"
     }
   },
   "local": [
     "core"
   ],
   "files": {
-    "claude/my-stack/core/CLAUDE.md": "sha256:da6e467d4bedbce025442fc11c9e75884924c91736ea8756e37e6243f74b6756",
-    "claude/my-stack/core/my-stack.md": "sha256:f3e7b4f36150093619ffbd3a7b1816e52b59ada109014ee4717daa279d1b2887",
-    "claude/my-stack/core/sentry.md": "sha256:c734bb50043f3436b9bba616bfcec7f10fd3f19f6d97319bf4a98e83d562e311",
-    "claude/my-stack/core/services.md": "sha256:43269459798111315286991a534f2a6f2076098349afc9ea231788dde07462f7",
-    "claude/my-stack/core/tickets.md": "sha256:d149681fb1a64aa27f400e786626a2e90bacea776ea2b594374ba8f3d0b2cc40",
-    "claude/my-stack/core/worktrees.md": "sha256:3094584c4511d98322a2207e1aa448a2d71a834486c18c9d35949ffcb085a92d"
+    ".claude/skills/lxtzfr-commit/SKILL.md": "sha256:6a56331512978706454b6141f83c8f9e2a9ce3e42699aef4902cb32fdc1533ca",
+    ".claude/skills/lxtzfr-dev-services/SKILL.md": "sha256:25f57ad51aa5c72ec4ba80bb281c192c1265d275902456541cc56e79413e5640",
+    ".claude/skills/lxtzfr-my-stack/SKILL.md": "sha256:c6a844eef94033e789a1ce1ff9ad03252679794ee1f8da48c8afc36f46c67025",
+    ".claude/skills/lxtzfr-sentry/SKILL.md": "sha256:48a841081ad16054e716bd9c531c1859d66f0f606a30f18783f2f3d53b150b24",
+    ".claude/skills/lxtzfr-slot/SKILL.md": "sha256:2f9061b1a4a5d2456f6a1c144852af1284340fa2030595f9c7f3f74143bb2b81",
+    ".claude/skills/lxtzfr-ticket/SKILL.md": "sha256:5ed44f8b47eb04ed0e08efc3d67bce2b6b8b64557a0b20d439f7fc0eeead61e4",
+    "claude/my-stack/core/CLAUDE.md": "sha256:843d60cd4356d6f4317909612c10662dc065cbcb54e324386e3c2b39b52ac66c"
   }
 }
