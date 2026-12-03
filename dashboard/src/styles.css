@@ -1,0 +1,170 @@
+/* Cards on a slightly tinted page. */
+body {
+  @mixin light {
+    background-color: var(--mantine-color-gray-0);
+  }
+  @mixin dark {
+    background-color: var(--mantine-color-dark-8);
+  }
+}
+
+.card {
+  overflow: hidden;
+}
+
+.card-head,
+.attention-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  transition: background-color 150ms;
+}
+
+.card-head.row,
+.attention-head {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* A checkout inside a group of several. */
+.sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-default-hover);
+  transition: background-color 150ms;
+}
+
+/* One service: dot | name | state | port | uptime | 4 fixed action places. The same grid in every card,
+   so columns line up down the page. */
+.line {
+  display: grid;
+  grid-template-columns: 8px minmax(140px, 240px) minmax(150px, 220px) minmax(180px, 1fr) 44px 128px;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 42px;
+  padding: 0 10px 0 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  transition: background-color 150ms;
+}
+
+.line:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.line[data-idle] .name {
+  color: var(--mantine-color-dimmed);
+}
+
+.line-empty {
+  padding: 10px 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+[data-lit] {
+  background-color: var(--mantine-primary-color-light) !important;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.slot {
+  display: flex;
+  justify-content: center;
+  width: 28px;
+}
+
+.port {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Needs attention: a red edge, one clickable line per issue. */
+.attention {
+  overflow: hidden;
+  border-left: 3px solid var(--mantine-color-red-filled);
+}
+
+.attention-line {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+
+.attention-line:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/* Home: one card per project, the whole card opens its page. */
+.pcard {
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.pcard:hover,
+.pcard:focus-visible {
+  border-color: var(--mantine-primary-color-filled);
+  box-shadow: var(--mantine-shadow-xs);
+  outline: none;
+}
+
+.pcard.idle {
+  padding: 10px 14px;
+}
+
+.pcard-services {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-top: 6px;
+}
+
+.pcard-line {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 28px;
+}
+
+.device-line {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(220px, 1.4fr) minmax(100px, 1fr) minmax(120px, 1.5fr);
+  align-items: center;
+  column-gap: 14px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.log {
+  margin: 0;
+  padding: 12px;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-gray-3);
+  background-color: var(--mantine-color-dark-8);
+}

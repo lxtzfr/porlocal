@@ -1,21 +1,13 @@
-import { Anchor, Code, Text, Tooltip } from '@mantine/core'
-
-export function PortLink({ port }: { port: number }) {
-  return (
-    <Anchor href={`http://localhost:${port}`} target="_blank" rel="noopener" size="sm">
-      {port}
-    </Anchor>
-  )
-}
-
-export function Path({ value, max = 320 }: { value: string; max?: number }) {
-  return (
-    <Tooltip label={value} openDelay={400} multiline maw={600}>
-      <Text size="xs" c="dimmed" truncate="start" maw={max}>
-        {value}
-      </Text>
-    </Tooltip>
-  )
-}
+import { Code, Text } from '@mantine/core'
+import type { ReactNode } from 'react'
 
 export const Cmd = ({ children }: { children: string }) => <Code>{children}</Code>
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <Text size="sm" c="dimmed" px="md" py="sm">{children}</Text>
+}
+
+/** A state's colour; always next to words saying it. Grey stays visible on both themes. */
+export function Dot({ color }: { color: string }) {
+  return <span className="dot" style={{ backgroundColor: color === 'gray' ? 'var(--mantine-color-gray-5)' : `var(--mantine-color-${color}-filled)` }} />
+}

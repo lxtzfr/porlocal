@@ -1,4 +1,5 @@
-import { Code, Drawer, ScrollArea, Text } from '@mantine/core'
+import { Code, Drawer, Group, ScrollArea, Text } from '@mantine/core'
+import { IconFileText } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
 import { useLogStream } from '../api'
 
@@ -15,14 +16,25 @@ export function LogDrawer({ id, onClose }: { id: string | null; onClose: () => v
     if (v && follow.current) v.scrollTop = v.scrollHeight
   }, [logs.text])
   return (
-    <Drawer opened={id !== null} onClose={onClose} position="right" size="70%" title={<Text fw={600}>Logs: {id}</Text>}>
-      {logs.error && <Text c="yellow" size="sm">{logs.error}</Text>}
+    <Drawer
+      opened={id !== null}
+      onClose={onClose}
+      position="right"
+      size="70%"
+      title={
+        <Group gap={8} wrap="nowrap">
+          <IconFileText size={18} stroke={1.6} />
+          <Code>{id}</Code>
+          {logs.error && <Text c="yellow" size="sm">{logs.error}</Text>}
+        </Group>
+      }
+    >
       <ScrollArea h="calc(100vh - 90px)" viewportRef={viewport}
         onScrollPositionChange={({ y }) => {
           const v = viewport.current
           if (v) follow.current = y + v.clientHeight >= v.scrollHeight - 20
         }}>
-        <Code block style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{logs.text || '(empty)'}</Code>
+        <pre className="log">{logs.text || '(empty)'}</pre>
       </ScrollArea>
     </Drawer>
   )

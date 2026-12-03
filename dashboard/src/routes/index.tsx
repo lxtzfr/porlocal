@@ -1,39 +1,68 @@
-import { Stack } from '@mantine/core'
+import { Alert, Group, Loader, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import { useDaemonState, useMachine } from '../api'
-import { projectView } from '../../../src/projectView'
-import { Cmd } from '../components/cells'
-import { GroupCard } from '../components/GroupCard'
-import { DevicesSection } from '../components/DevicesSection'
-import { LogDrawer } from '../components/LogDrawer'
-import { HighlightProvider } from '../highlight'
-import { Empty, Section } from '../components/Section'
+import type { ReactNode } from 'react'
+import { Cmd, Empty } from '../components/cells'
+import { DevicesPanel } from '../components/DevicesPanel'
+import { IdleCard, ProjectCard } from '../components/ProjectCard'
+import { useProjects } from '../projects'
 
-export const Route = createFileRoute('/')({ component: Dashboard })
+export const Route = createFileRoute('/')({ component: Home })
 
-function Dashboard() {
-  const state = useDaemonState()
-  const machine = useMachine()
-  const [logId, setLogId] = useState<string | null>(null)
-  const s = state.data
-  const groups = s ? projectView(s, machine.data) : []
+function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <HighlightProvider>
-      <Stack gap="md">
-        {!s ? (
-          <Empty>Loading…</Empty>
-        ) : groups.length ? (
-          groups.map((g) => <GroupCard key={g.group.id} group={g} all={groups} onLogs={setLogId} />)
-        ) : (
-          <Section title="Checkouts">
-            <Empty>Nothing known yet: <Cmd>porlocal run &lt;service&gt;</Cmd> in a checkout.</Empty>
-          </Section>
-        )}
-        {machine.isError && <Empty>Machine view unavailable: {machine.error.message}</Empty>}
-        {s && <Section title="Devices">{<DevicesSection state={s} />}</Section>}
-      </Stack>
-      <LogDrawer id={logId} onClose={() => setLogId(null)} />
-    </HighlightProvider>
+    <Stack gap="xs">
+      <Group gap={6}>
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" style={{ letterSpacing: '0.05em' }}>{title}</Text>
+        <Text size="xs" c="dimmed">{count}</Text>
+      </Group>
+      {children}
+    </Stack>
+  )
+}
+
+export function Waiting() {
+  return (
+    <Group justify="center" py="xl">
+      <Loader size="sm" />
+      <Text size="sm" c="dimmed">Waiting for the daemon…</Text>
+    </Group>
+  )
+}
+
+/** One card per project: what runs (its ports one click away) and what is wrong; the details are in its page. */
+function Home() {
+  const { state, machine, projects } = useProjects()
+  if (!state.data) return <Waiting />
+  const active = projects.filter((p) => p.running || p.issues.length)
+  const idle = projects.filter((p) => !p.running && !p.issues.length)
+  return (
+    <Stack gap="xl">
+      {machine.isError && (
+        <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={18} />}>
+          Machine view unavailable: {machine.error.message}
+        </Alert>
+      )}
+      {active.length > 0 && (
+        <Section title="Active" count={active.length}>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
+            {active.map((p) => <ProjectCard key={p.slug} p={p} />)}
+          </SimpleGrid>
+        </Section>
+      )}
+      {idle.length > 0 && (
+        <Section title="Idle" count={idle.length}>
+          <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="sm">
+            {idle.map((p) => <IdleCard key={p.slug} p={p} />)}
+          </SimpleGrid>
+        </Section>
+      )}
+      {!projects.length && (
+        <Paper withBorder>
+          <Empty>Nothing known yet: <Cmd>porlocal run &lt;service&gt;</Cmd> in a checkout.</Empty>
+        </Paper>
+      )}
+      <DevicesPanel state={state.data} />
+    </Stack>
   )
 }

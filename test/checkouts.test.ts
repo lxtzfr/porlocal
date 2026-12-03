@@ -147,6 +147,21 @@ describe('projectGroups', () => {
     ])
   })
 
+  it('puts every repo of an org with a workspace repo in one project, named by its .code-workspace', () => {
+    const ws = join(root, 'veezbot-ws')
+    mkdirSync(ws, { recursive: true })
+    writeFileSync(join(ws, 'VeezBot.code-workspace'), '{}')
+    const r = (path: string, slug: string, uses: string[] = []) => ({ ...c(path, slug.split('/')[1]!, 1, uses), remote: { slug, url: `https://github.com/${slug}` } }) as Checkout
+    const repos = [r('C:/Git/v/server', 'veezbot/server', ['C:/Git/v/web']), r('C:/Git/v/web', 'veezbot/web'), r('C:/Git/v/robot', 'veezbot/robot'), r('C:/Git/v/workspace', 'veezbot/workspace'), r('C:/Git/me/site', 'me/site')]
+    const groups = projectGroups(repos, (p) => (p.endsWith('/workspace') ? ws : p))
+    expect(groups.map((g) => [g.name, g.project])).toEqual([
+      ['me/site', null],
+      ['veezbot/robot', 'VeezBot'],
+      ['veezbot/server + veezbot/web', 'VeezBot'],
+      ['veezbot/workspace', 'VeezBot'],
+    ])
+  })
+
   it('names a project from its package name when no .code-workspace', () => {
     const dir = join(root, 'pkg')
     mkdirSync(dir, { recursive: true })

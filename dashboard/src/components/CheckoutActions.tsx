@@ -25,16 +25,16 @@ export function CheckoutActions({ c }: { c: Checkout }) {
     <>
       {stale && (
         <Tooltip label="Rewrite .env.local with the ports porlocal knows (restart what reads it)">
-          <ActionIcon variant="subtle" color="red" size="sm" loading={action.isPending && action.variables?.action === 'env'} onClick={() => run('env')} aria-label="Rewrite .env.local">
-            <IconRefresh size={16} stroke={1.6} />
+          <ActionIcon variant="subtle" color="red" loading={action.isPending && action.variables?.action === 'env'} onClick={() => run('env')} aria-label="Rewrite .env.local">
+            <IconRefresh size={18} stroke={1.6} />
           </ActionIcon>
         </Tooltip>
       )}
       {c.slotActions && c.branch && (
         <Menu position="bottom-end" withinPortal>
           <Menu.Target>
-            <ActionIcon variant="subtle" size="sm" loading={action.isPending && action.variables?.action !== 'env'} aria-label="Slot actions">
-              <IconDots size={16} stroke={1.6} />
+            <ActionIcon variant="subtle" color="gray" loading={action.isPending && action.variables?.action !== 'env'} aria-label="Slot actions">
+              <IconDots size={18} stroke={1.6} />
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>

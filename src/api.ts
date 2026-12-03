@@ -149,6 +149,11 @@ export interface ProjectGroup {
   /** `TRA-SIM`, `TRA-SIM · slot 2`, `TRA-SIM · main + slot 2` (a slot using a main checkout),
    * `TRA-SIM · free slots`. */
   label: string
+  /**
+   * The project it is part of, when bigger than the group: an org with a workspace repo (`veezbot/workspace`) is one
+   * project, named by that repo's `*.code-workspace` (`VeezBot`), else by the org; all its repos are in it.
+   */
+  project: string | null
   /** When all its checkouts are on the same one. */
   branch: string | null
   issueUrl: string | null

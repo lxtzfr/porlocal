@@ -16,6 +16,17 @@ export function projectName(dir: string): string {
   return basename(dir)
 }
 
+const ownerOf = (c: Checkout) => c.remote?.slug.split('/')[0] ?? null
+
+/** `VeezBot`: an org's name, from its workspace repo's `*.code-workspace`, else the org as its remote spells it. */
+function orgName(owner: string, workspaceRepo: string): string {
+  try {
+    const file = readdirSync(workspaceRepo).find((f) => f.endsWith('.code-workspace'))
+    if (file) return file.replace(/\.code-workspace$/, '')
+  } catch {}
+  return owner
+}
+
 const slotPart = (c: Checkout) => (c.free ? 'free slots' : c.slot === 1 ? 'main' : c.slot ? `slot ${c.slot}` : c.label)
 
 /**
@@ -44,6 +55,13 @@ export function projectGroups(checkouts: Checkout[], mainOf: (path: string) => s
     for (const l of c.uses) if (parent.has(l.workspace) && !free.has(l.workspace)) parent.set(find(l.workspace), find(c.path))
   }
 
+  // An org with a workspace repo is one project: its repos go together even when nothing links them.
+  const orgs = new Map<string, string>()
+  for (const c of checkouts) {
+    const owner = ownerOf(c)
+    if (owner && c.remote!.slug === `${owner}/workspace` && !orgs.has(owner)) orgs.set(owner, orgName(owner, mainOf(c.path)))
+  }
+
   const members = new Map<string, Checkout[]>()
   for (const c of checkouts) members.set(find(c.path), [...(members.get(find(c.path)) ?? []), c])
 
@@ -56,6 +74,9 @@ export function projectGroups(checkouts: Checkout[], mainOf: (path: string) => s
     const kind = workspace ? 'workspace' : repos.length === 1 ? 'solo' : 'linked'
     const name = workspace ? projectName(workspace) : repos.join(' + ')
     const parts = [...new Set(list.map(slotPart))]
+    const owners = new Set(list.map(ownerOf))
+    const owner = owners.size === 1 ? [...owners][0] : null
+    const project = owner && orgs.has(owner) ? orgs.get(owner)! : workspace ? name : null
     const branches = new Set(list.map((c) => c.branch))
     const branch = branches.size === 1 ? list[0]!.branch : null
     return {
@@ -63,6 +84,7 @@ export function projectGroups(checkouts: Checkout[], mainOf: (path: string) => s
       kind,
       workspace,
       name,
+      project,
       label: parts.length === 1 && parts[0] === 'main' ? name : `${name} · ${parts.join(' + ')}`,
       branch,
       issueUrl: branch ? list[0]!.issueUrl : null,
