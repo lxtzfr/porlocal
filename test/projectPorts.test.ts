@@ -47,6 +47,11 @@ describe('projectPorts', () => {
     ])
   })
 
+  it('takes a detached service (a container) as holding its own port, whoever listens on it', () => {
+    const db = { leases: [{ workspace: 'C:/Git/ws/db', service: 'db', port: 5432 }], bindings: [], processes: [{ id: 'db/db', workspace: 'C:/Git/ws/db', service: 'db', port: 5432, pid: 99, stopCmd: 'docker compose down', status: 'ready' }] } as unknown as State
+    expect(projectPorts(db, table, listening, []).find((r) => r.port === 5432)).toMatchObject({ status: 'ok', holder: { kind: 'other', name: 'Docker.exe' } })
+  })
+
   it('names the holder and the service expecting the port', () => {
     expect(at(3000).holder).toEqual({ kind: 'porlocal', id: 'web/web', pid: 51 })
     expect(at(3001)).toMatchObject({ movedTo: 4100, expected: { service: 'api' }, holder: { kind: 'zombie', pid: 70 } })

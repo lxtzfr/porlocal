@@ -27,7 +27,9 @@ export function projectPorts(state: State, table: Map<number, ProcInfo>, listeni
     const proc = table.get(pid)
     return { kind: 'other', pid, name: proc?.name ?? '?', cmd: proc?.cmd ?? '' }
   }
-  const isOwn = (h: PortHolder | null, l: Lease) => h?.kind === 'porlocal' && running.some((p) => p.id === h.id && p.workspace === l.workspace && p.service === l.service)
+  // A detached service (a container, `stopCmd`) has no PID of its own: whatever listens on its port while it runs is it.
+  const isOwn = (h: PortHolder | null, l: Lease) =>
+    running.some((p) => p.workspace === l.workspace && p.service === l.service && (p.stopCmd !== undefined ? h?.kind !== 'zombie' : h?.kind === 'porlocal' && p.id === h.id))
   const statusOf = (h: PortHolder | null, l: Lease): ProjectPort['status'] =>
     !h ? 'free' : isOwn(h, l) ? 'ok' : h.kind === 'zombie' ? 'hand' : 'conflict'
 
