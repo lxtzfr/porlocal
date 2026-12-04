@@ -66,8 +66,8 @@ describe('projectPorts with the daemon registry', () => {
   const t = new Map(table).set(95, { pid: 95, ppid: 1, name: 'node.exe', cmd: 'node C:/Git/ws/web/bin/brain.mjs daemon run' })
   const l = new Map(listening).set(95, [3201])
   const daemons = [
-    { name: 'brain', port: 3201, pid: 95, url: 'http://127.0.0.1:3201', version: '1.0.0' },
-    { name: 'porlocal', port: 4780, pid: 90, url: 'http://127.0.0.1:4780', version: '0.1.0' },
+    { name: 'brain', port: 3201, pid: 95, url: 'http://127.0.0.1:3201', version: '1.0.0', state: 'running' as const, page: true, self: false },
+    { name: 'porlocal', port: 4780, pid: 90, url: 'http://127.0.0.1:4780', version: '0.1.0', state: 'running' as const, page: false, self: true },
   ]
 
   it('lists another daemon on its port as fine, leaves porlocal out', () => {

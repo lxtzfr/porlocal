@@ -192,7 +192,7 @@ async function main(): Promise<void> {
       if (args.flags.json) return console.log(JSON.stringify(groups, null, 2))
       console.log(describeNames(state.names))
       // A daemon of another checkout's older build has no registry yet.
-      if (machine.daemons?.length) console.log(`daemons: ${machine.daemons.map((d) => `${d.name} :${d.port}`).join(', ')}`)
+      if (machine.daemons?.length) console.log(`daemons: ${machine.daemons.map((d) => `${d.name} :${d.port}${d.state && d.state !== 'running' ? ` (${d.state})` : ''}`).join(', ')}`)
       console.log('')
       if (!groups.length) return console.log('nothing known yet (porlocal run in a checkout)')
       const views = groups.flatMap((g) => g.checkouts)

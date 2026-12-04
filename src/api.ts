@@ -174,6 +174,12 @@ export interface ProjectGroup {
   paths: string[]
 }
 
+/**
+ * A local daemon's health: `busy` took the connection but did not answer in time (blocked, alive), `down` refused it or
+ * its port answers another process, `stale` (this one only) runs an older build than its code on disk.
+ */
+export type DaemonState = 'running' | 'busy' | 'down' | 'stale'
+
 /** A local daemon announced in `<porlocal home>/daemons/` (this one too), alive. */
 export interface DaemonInfo {
   name: string
@@ -181,6 +187,12 @@ export interface DaemonInfo {
   pid: number
   url: string
   version: string
+  /** null until its first health probe answered. */
+  state: DaemonState | null
+  /** Its URL opens a page (brain's viewer), not only an API. */
+  page: boolean
+  /** porlocal's own daemon, the one serving this dashboard. */
+  self: boolean
 }
 
 /** What the daemon reads of the machine (one process table + port scan): `/api/events` `machine`. */

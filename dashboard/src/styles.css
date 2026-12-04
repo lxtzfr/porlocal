@@ -114,6 +114,23 @@ body {
   min-height: 28px;
 }
 
+/* Home: the local daemons, one compact line each: dot | name (and a state to look at) | version | port. */
+.daemons {
+  padding: 10px 16px 8px;
+}
+
+.daemon-line {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 64px 52px;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 26px;
+}
+
+.daemon-dot {
+  display: inline-flex;
+}
+
 .device-line {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(220px, 1.4fr) minmax(100px, 1fr) minmax(120px, 1.5fr);

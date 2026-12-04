@@ -91,7 +91,10 @@ const groups = [
 const ports = processes.filter((p) => p.status === 'ready').map((p) => ({ port: p.port, status: 'ok', expected: { workspace: p.workspace, service: p.service }, holder: { kind: 'porlocal', id: p.id, pid: p.pid } }))
 // A dev server of the blog started by hand in a terminal, outside porlocal.
 const zombies = [{ pid: 21844, name: 'node.exe', cmd: 'node C:/dev/blog/node_modules/.bin/astro preview --port 3001', ports: [3001], checkout: 'C:/dev/blog', root: 21840, orphan: true }]
-const machine = { zombies, ports, checkouts, groups }
+// Local daemons announced to porlocal: one with a page, one blocked for a moment; porlocal itself (running) is not shown.
+const daemon = (name, port, version, state, page = false, self = false) => ({ name, port, pid: 30_000 + port, url: `http://127.0.0.1:${port}`, version, state, page, self })
+const daemons = [daemon('notes', 3201, '0.18.0', 'running', true), daemon('backup', 3390, '1.0.0', 'busy'), daemon('porlocal', 4780, '0.1.0', 'running', false, true)]
+const machine = { zombies, ports, checkouts, groups, daemons }
 
 const LOG = `> acme-api@1.8.0 dev C:\\dev\\acme\\api
 > tsx watch src/main.ts

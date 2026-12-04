@@ -30,7 +30,7 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
 - **Tray icon** (Windows): green, yellow or grey, a balloon when something changes, the dashboard on click.
 - **Other local daemons**: one announcing itself in `~/.porlocal/daemons/<name>.json` (`name`, `port`, `pid`, `url`,
   `version`) is listed by `porlocal status` and `porlocal ports` on its own port, never as a conflict or a process
-  started by hand.
+  started by hand, and on the dashboard's home: answering or busy, a link when it serves a page.
 
 ## Install
 

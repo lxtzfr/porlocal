@@ -28,7 +28,8 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
   down), `projectGroups.ts` (linked checkouts grouped, the project named; one machine snapshot feeds them all), `localNames.ts` (the host names: routes, the switch of `.env.local` to them) + `proxy.ts` (the
   reverse proxy on :80, `PORLOCAL_PROXY_PORT`), `wtActions.ts`
   (a slot's `free` / `done`: the repo's own `pnpm wt`, run in its main checkout; a repo without a `wt` script: none), `state.ts` (`~/.porlocal/state.json`, logs in `~/.porlocal/logs/`).
-  Local daemons announced in `~/.porlocal/daemons/` (`listDaemons()`, this one too) are neither zombies nor port conflicts.
+  Local daemons announced in `~/.porlocal/daemons/` (`listDaemons()`, this one too) are neither zombies nor port conflicts;
+  `localDaemons.ts` probes their health in the background (never in the machine snapshot, which only reads the last result).
 - `src/tray/`: `main.ts` (`porlocal tray`, its own detached process, outlives the daemon, fed by `/api/events`; the icon
   is the module's `startTray`), `view.ts` (anchor glyph, colours, menu, balloons: all the logic).
 - `src/hosts/`: the hosts helper (`porlocal hosts install`): a PowerShell script copied under Program Files, run as

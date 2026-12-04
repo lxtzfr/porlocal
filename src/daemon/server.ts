@@ -18,6 +18,7 @@ import { projectPorts } from './projectPorts.js'
 import { cachedWorkspaces, checkouts } from './checkouts.js'
 import { projectGroups } from './projectGroups.js'
 import { runWt } from './wtActions.js'
+import { LocalDaemons } from './localDaemons.js'
 
 function readBody(req: IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -35,12 +36,19 @@ function readBody(req: IncomingMessage): Promise<any> {
 }
 
 export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: Logger) {
+  const localDaemons = new LocalDaemons({
+    list: listDaemons,
+    self: process.pid,
+    selfStale: () => daemon.staleReason(daemon.healthBody()) !== null,
+    onChange: () => feeds.machine.poke(),
+    log,
+  })
   // One process table + port scan for both views: the table alone takes a PowerShell call on Windows.
   const machine = (): MachineResponse => {
     const table = processTable()
     const listening = listeningPorts()
     // The local daemons announced in the registry (this one too): their processes and ports are theirs, not zombies.
-    const daemons = listDaemons().map(({ name, port, pid, url, version }) => ({ name, port, pid, url, version }))
+    const daemons = localDaemons.list()
     const zombies = findZombies(sup.state, table, listening, [process.pid, ...daemons.map((d) => d.pid)])
     const ports = projectPorts(sup.state, table, listening, zombies, daemons)
     const listeningSet = new Set([...listening.values()].flat())

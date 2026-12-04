@@ -2,6 +2,7 @@ import { Alert, Group, Loader, Paper, Stack, Text } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Cmd, Empty } from '../components/cells'
+import { DaemonsPanel } from '../components/DaemonsPanel'
 import { DevicesPanel } from '../components/DevicesPanel'
 import { ProjectCard } from '../components/ProjectCard'
 import { useProjects } from '../projects'
@@ -30,6 +31,7 @@ function Home() {
           Machine view unavailable: {machine.error.message}
         </Alert>
       )}
+      {machine.data?.daemons && <DaemonsPanel daemons={machine.data.daemons} />}
       {shown.length > 0 && (
         <Stack gap="md">
           {shown.map((p) => <ProjectCard key={p.slug} p={p} />)}
