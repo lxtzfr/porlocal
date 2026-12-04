@@ -5,7 +5,8 @@ import { trayView } from '../src/tray/view.js'
 type Proc = StateResponse['processes'][number]
 const proc = (id: string, port: number, extra: Partial<Proc> = {}): Proc =>
   ({ id, port, status: 'ready', owner: { pid: 7, name: 'claude.exe' }, graceMs: 30_000, ownerAlive: true, ...extra }) as Proc
-const state = (processes: Proc[]): StateResponse => ({ processes, leases: [], bindings: [], devices: [], adb: true })
+const names: StateResponse['names'] = { active: false, proxy: { port: 80, listening: false }, hosts: { helper: 'missing', inSync: false }, dashboard: null }
+const state = (processes: Proc[]): StateResponse => ({ processes, names, leases: [], bindings: [], devices: [], adb: true })
 const ids = (v: ReturnType<typeof trayView>) => v.items.map((i) => i.id || '-')
 
 describe('trayView', () => {
@@ -19,9 +20,14 @@ describe('trayView', () => {
     const v = trayView(state([proc('web/web', 3000), proc('server/api', 3001, { status: 'starting' }), proc('old/x', 3002, { status: 'stopped' })]), null)
     expect(v.icon).toBe('ok')
     expect(v.tooltip).toBe('porlocal: 2 running')
-    expect(ids(v)).toEqual(['dashboard', '-', 'open:3001', 'open:3000', '-', 'daemon:restart', 'daemon:stop', '-', 'quit'])
+    expect(ids(v)).toEqual(['dashboard', '-', 'open:http://localhost:3001', 'open:http://localhost:3000', '-', 'daemon:restart', 'daemon:stop', '-', 'quit'])
     expect(v.items[2]!.label).toContain('(starting)')
     expect(v.balloons).toEqual([])
+  })
+
+  it('names a service by its host while the proxy serves it', () => {
+    const v = trayView(state([proc('web-2/web', 3010, { url: 'http://web-2.veezbot.localhost' })]), null)
+    expect(v.items[2]).toEqual({ id: 'open:http://web-2.veezbot.localhost', label: 'web-2/web  web-2.veezbot.localhost' })
   })
 
   it('stays green when an adopted process ends with an unknown exit code', () => {

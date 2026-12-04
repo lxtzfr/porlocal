@@ -4,7 +4,8 @@ import { DAEMON_PORT } from '../paths.js'
 import { listeningPorts } from '../ports.js'
 import { isAlive, killTree, processTable } from '../procs.js'
 import { normalize, refTarget, resolveWorkspace } from '../workspace.js'
-import type { MachineResponse, StateResponse } from '../api.js'
+import type { MachineResponse, Managed, StateResponse } from '../api.js'
+import type { LocalNames } from './localNames.js'
 import type { Adb } from './adb.js'
 import { eventStream, Feed } from './events.js'
 import { followLog, tailText } from './logTail.js'
@@ -34,7 +35,7 @@ function readBody(req: IncomingMessage): Promise<any> {
   })
 }
 
-export function startServer(sup: Supervisor, adb: Adb, log: Logger, shutdown: () => void) {
+export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: Logger, shutdown: () => void) {
   // One process table + port scan for both views: the table alone takes a PowerShell call on Windows.
   const machine = (): MachineResponse => {
     const table = processTable()
@@ -42,15 +43,25 @@ export function startServer(sup: Supervisor, adb: Adb, log: Logger, shutdown: ()
     const zombies = findZombies(sup.state, table, listening, [process.pid])
     const ports = projectPorts(sup.state, table, listening, zombies)
     const listeningSet = new Set([...listening.values()].flat())
-    const list = checkouts({ state: sup.state, zombies, listening: listeningSet, workspace, worktrees })
+    const list = checkouts({ state: sup.state, zombies, listening: listeningSet, workspace, worktrees, hostFor: names.nameOf, hostOf: names.envActive ? names.envHostOf : undefined })
+    names.update(list.map((c) => workspace(c.path)))
+    machineAt = Date.now()
     return { zombies, ports, checkouts: list, groups: projectGroups(list, (path) => workspace(path).main) }
   }
+  let machineAt = 0
+  // The names follow the known checkouts even with no dashboard open (whose feed reads the machine every 5 s).
+  setInterval(() => {
+    if (Date.now() - machineAt > 25_000) machine()
+  }, 30_000).unref()
+  setTimeout(machine, 1000).unref()
+  const withUrl = (p: Managed): Managed => ({ ...p, url: names.urlOf(p.workspace, p.service, p.port) })
   const workspace = cachedWorkspaces(resolveWorkspace)
   const worktrees = cachedWorktrees()
   const zombies = () => machine().zombies
   sup.zombies = zombies
   const state = (): StateResponse => ({
-    processes: sup.state.processes.map((p) => ({ ...p, ownerAlive: p.owner ? isAlive(p.owner.pid) : null })),
+    processes: sup.state.processes.map((p) => ({ ...withUrl(p), ownerAlive: p.owner ? isAlive(p.owner.pid) : null })),
+    names: names.status(),
     leases: sup.state.leases,
     bindings: sup.state.bindings.map((b) => ({ ...b, hostPort: sup.portOf(b.workspace, b.service) })),
     devices: [...adb.devices],
@@ -58,6 +69,7 @@ export function startServer(sup: Supervisor, adb: Adb, log: Logger, shutdown: ()
   })
   // The machine is slower: the whole process table is read.
   const feeds = { state: new Feed('state', state, 1000, log), machine: new Feed('machine', machine, 5000, log) }
+  names.onChange = () => feeds.state.poke()
   const knownCheckout = (path: unknown) => {
     const target = typeof path === 'string' ? normalize(path) : ''
     if (!machine().checkouts.some((c) => c.path === target)) throw new UserError(`${String(path)} is no checkout porlocal shows`)
@@ -83,10 +95,11 @@ export function startServer(sup: Supervisor, adb: Adb, log: Logger, shutdown: ()
   const routes: Record<string, (body: any, url: URL) => Promise<unknown> | unknown> = {
     'GET /api/health': () => ({ ok: true, pid: process.pid, version: VERSION }),
     'GET /api/state': state,
-    'POST /api/run': (body: RunRequest) => sup.run(body),
-    'POST /api/stop': (body) => sup.stop(body.id),
-    'POST /api/restart': (body) => sup.restart(body.id),
-    'POST /api/keep': (body) => sup.keep(body.id),
+    'POST /api/run': async (body: RunRequest) => withUrl(await sup.run(body)),
+    'POST /api/stop': (body) => withUrl(sup.stop(body.id)),
+    'POST /api/restart': async (body) => withUrl(await sup.restart(body.id)),
+    'POST /api/keep': (body) => withUrl(sup.keep(body.id)),
+    'POST /api/names/recheck': () => names.recheck(),
     'POST /api/forget': (body) => sup.forget(body.id),
     'POST /api/lease': async (body) => sup.lease(resolveWorkspace(body.cwd), body.service, body.newPort),
     'POST /api/release': (body) => sup.release(resolveWorkspace(body.cwd).path, body.service) ?? null,
@@ -121,7 +134,7 @@ export function startServer(sup: Supervisor, adb: Adb, log: Logger, shutdown: ()
     'POST /api/checkout/run': (body) => {
       const ws = knownCheckout(body.path)
       if (!ws.services[body.service]?.run) throw new UserError(`${ws.name} declares no "${body.service}" with a run command`)
-      return sup.run({ cwd: ws.path, service: body.service, callerPid: process.pid, ownerPid: null, env: {} })
+      return sup.run({ cwd: ws.path, service: body.service, callerPid: process.pid, ownerPid: null, env: {} }).then(withUrl)
     },
     'POST /api/checkout/wt': (body) => runWt(knownCheckout(body.path), body.command, log),
     // Exits just after answering: the caller waits for this PID to be gone (stopDaemon).

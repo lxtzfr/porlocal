@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -93,6 +93,30 @@ describe('supervisor', { timeout: 60_000 }, () => {
     expect(apiUrl()).toBe(`http://localhost:${SERVER_PORT}`)
     sup.stop(back.id)
     await until(() => isFree(back.port))
+  })
+
+  it('host names served or not: blocks with one rewritten, what runs there restarted, the others left alone', async () => {
+    // Still restarting after the previous test's port move back.
+    const w = await run(web, 'web')
+    await until(() => sup.find(w.id)?.status === 'ready')
+    const apiUrl = () => readFileSync(join(web, '.env.local'), 'utf-8').match(/API_URL=(.*)/)?.[1]
+    const blockless = repo(join(root, 'ws'), 'blockless', { services: { x: { port: base + 4 } }, env: { X_URL: '{url:server/api}' } })
+    const pidBefore = sup.find(w.id)!.pid
+
+    sup.setHostOf((t) => `${t.repo}.ws.localhost`, [web, blockless])
+    expect(apiUrl()).toBe('http://server.ws.localhost')
+    expect(existsSync(join(blockless, '.env.local'))).toBe(false)
+    await until(() => sup.find(w.id)?.pid !== pidBefore && sup.find(w.id)?.status === 'ready')
+
+    const pidNamed = sup.find(w.id)!.pid
+    sup.setHostOf(undefined, [web])
+    expect(apiUrl()).toBe(`http://localhost:${SERVER_PORT}`)
+    await until(() => sup.find(w.id)?.pid !== pidNamed && sup.find(w.id)?.status === 'ready')
+    // Unchanged block: nothing restarts.
+    const pidPorts = sup.find(w.id)!.pid
+    sup.setHostOf(undefined, [web])
+    await new Promise((r) => setTimeout(r, 500))
+    expect(sup.find(w.id)!.pid).toBe(pidPorts)
   })
 
   it('a detached service: ready once its command returned and its port answers, ended by its stop command', async () => {

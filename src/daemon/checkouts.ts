@@ -3,6 +3,7 @@ import type { Checkout, CheckoutLink, DeclaredService, LinkStatus, State, Zombie
 import { envRefs, readBlock, resolveEnv } from '../envLocal.js'
 import { currentBranch, detachedHead, issueUrl, remoteOf, remoteWebUrl } from '../gitInfo.js'
 import { preferredPort, siblingCheckouts, workspaceLabel, type Workspace } from '../workspace.js'
+import type { HostOf } from '../hostNames.js'
 import { hasSlotActions } from './wtActions.js'
 
 export interface CheckoutsInput {
@@ -13,13 +14,17 @@ export interface CheckoutsInput {
   workspace: (path: string) => Workspace
   /** Every worktree of the projects in wt's user map: shown whether anything runs there or not. */
   worktrees?: () => string[]
+  /** A service's local host name (`LocalNames`). */
+  hostFor?: (ws: Workspace, service: string) => string | undefined
+  /** What `.env.local` renders `{url:...}` with right now: names while they are served, else none (ports). */
+  hostOf?: HostOf
 }
 
 /**
  * The checkouts porlocal knows (what it leases, runs, binds, or sees started by hand), the ones their env points at,
  * and the siblings whose env points at them; each with its branch and links. One level deep: never the whole disk.
  */
-export function checkouts({ state, zombies, listening, workspace, worktrees = () => [] }: CheckoutsInput): Checkout[] {
+export function checkouts({ state, zombies, listening, workspace, worktrees = () => [], hostFor = () => undefined, hostOf }: CheckoutsInput): Checkout[] {
   const portOf = (path: string, service: string) =>
     state.leases.find((l) => l.workspace === path && l.service === service)?.port ?? (existsSync(path) ? preferredPort(workspace(path), service) : undefined)
 
@@ -44,13 +49,14 @@ export function checkouts({ state, zombies, listening, workspace, worktrees = ()
 
   const linksOf = (ws: Workspace): CheckoutLink[] => {
     const written = readBlock(ws.path)
-    const { values } = resolveEnv(ws, portOf)
+    const { values } = resolveEnv(ws, portOf, hostOf)
     const links = envRefs(ws).map((r): CheckoutLink => {
       const port = portOf(r.workspace, r.service) ?? null
       const has = r.key in written
       const status: LinkStatus =
         port === null ? 'unresolved' : !has || written[r.key] !== values[r.key] ? 'stale' : listening.has(port) ? 'ok' : 'down'
-      return { ...r, port, status, ...(status === 'stale' ? { written: has ? written[r.key] : null, expected: values[r.key] } : {}) }
+      const host = existsSync(r.workspace) ? hostFor(workspace(r.workspace), r.service) : undefined
+      return { ...r, port, status, ...(host ? { host } : {}), ...(status === 'stale' ? { written: has ? written[r.key] : null, expected: values[r.key] } : {}) }
     })
     // `PORT={port:api}` is how a service gets its own port: noise, unless `.env.local` got it wrong.
     return links.filter((l) => l.workspace !== ws.path || l.status === 'stale' || l.status === 'unresolved')
@@ -61,12 +67,18 @@ export function checkouts({ state, zombies, listening, workspace, worktrees = ()
       .flatMap(([service, s]) => (s.run ? [{ service, run: s.run }] : []))
       .sort((a, b) => a.service.localeCompare(b.service))
 
+  const hostsOf = (ws: Workspace) =>
+    Object.fromEntries(Object.keys(ws.services).flatMap((service) => {
+      const host = hostFor(ws, service)
+      return host ? [[service, host]] : []
+    }))
+
   const list = [...paths].filter(existsSync).map((path) => {
     const ws = workspace(path)
     const free = isFree(path)
     const branch = free ? null : currentBranch(path)
     const web = remoteWebUrl(ws.main)
-    return { path, repo: ws.repo, slot: ws.n, free, slotActions: hasSlotActions(ws), label: workspaceLabel(ws), remote: remoteOf(web), branch, issueUrl: issueUrl(branch, web), declared: declaredOf(ws), uses: linksOf(ws), usedBy: [] } as Checkout
+    return { path, repo: ws.repo, slot: ws.n, free, slotActions: hasSlotActions(ws), label: workspaceLabel(ws), remote: remoteOf(web), branch, issueUrl: issueUrl(branch, web), declared: declaredOf(ws), hosts: hostsOf(ws), uses: linksOf(ws), usedBy: [] } as Checkout
   })
   const byPath = new Map(list.map((c) => [c.path, c]))
   // Only a user with something up (not a free slot, not an idle checkout), in the group or out of it.

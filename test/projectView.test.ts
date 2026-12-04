@@ -19,7 +19,7 @@ const state = {
   adb: false,
 } as unknown as StateResponse
 const machine = {
-  checkouts: [{ path: web, repo: 'web', slot: 1, label: 'web', branch: 'master', issueUrl: null, declared: [{ service: 'web', run: 'pnpm dev' }, { service: 'watch', run: 'pnpm watch' }], uses: [], usedBy: [] }],
+  checkouts: [{ path: web, repo: 'web', slot: 1, label: 'web', branch: 'master', issueUrl: null, declared: [{ service: 'web', run: 'pnpm dev' }, { service: 'watch', run: 'pnpm watch' }], hosts: { web: 'web.ws.localhost' }, uses: [], usedBy: [] }],
   zombies: [
     { pid: 70, name: 'node.exe', cmd: 'node server.js', ports: [3005], checkout: web, orphan: false },
     { pid: 71, name: 'node.exe', cmd: 'node docs.js', ports: [3003], checkout: web, orphan: false },
@@ -51,6 +51,7 @@ describe('projectView', () => {
       ['web', 3000, 'web/web', 'ok', 2999],
     ])
     expect(w!.services.map((r) => r.run)).toEqual([undefined, 'pnpm watch', 'pnpm dev'])
+    expect(w!.services.map((r) => r.host)).toEqual([undefined, undefined, 'web.ws.localhost'])
     expect(w!.hand.map((z) => z.pid)).toEqual([70])
   })
 

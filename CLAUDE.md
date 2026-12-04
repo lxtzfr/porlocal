@@ -13,7 +13,7 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
 - `node dist/cli.js <command>` (`pnpm link --global`: the `porlocal` command). `porlocal --help` lists the commands.
 - Dev servers go through porlocal (`localDev.services` in `package.json`): `porlocal run dashboard` (Vite, needs the daemon),
   `porlocal run build-watch` (tsc --watch). The dashboard lists a checkout's declared services and starts them.
-- Try it without touching the real daemon: `PORLOCAL_HOME=<tmp dir> PORLOCAL_PORT=4790 node dist/cli.js ...`, then
+- Try it without touching the real daemon: `PORLOCAL_HOME=<tmp dir> PORLOCAL_PORT=4790 PORLOCAL_PROXY_PORT=4791 node dist/cli.js ...` (names then `http://<name>:4791`), then
   `daemon stop` and stop what it launched.
 
 ## Layout
@@ -23,11 +23,14 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
   the built dashboard via `static.ts`), `supervisor.ts` (leases,
   processes, owners), `adb.ts` (device bindings), `zombies.ts` (dev processes of known checkouts not run by porlocal), `projectPorts.ts` (the projects' ports, their
   status and who holds them), `checkouts.ts` (known checkouts, their branch, their links: `.env.local` stale or target
-  down), `projectGroups.ts` (linked checkouts grouped, the project named; one machine snapshot feeds them all), `wtActions.ts`
+  down), `projectGroups.ts` (linked checkouts grouped, the project named; one machine snapshot feeds them all), `localNames.ts` (the host names: routes, the switch of `.env.local` to them) + `proxy.ts` (the
+  reverse proxy on :80, `PORLOCAL_PROXY_PORT`), `wtActions.ts`
   (a slot's `free` / `done`: the repo's own `pnpm wt`, run in its main checkout; a repo without a `wt` script: none), `state.ts` (`~/.porlocal/state.json`, logs in `~/.porlocal/logs/`).
 - `src/tray/`: `main.ts` (`porlocal tray`, detached, outlives the daemon, fed by `/api/events`), `view.ts` (icon, menu,
   balloons: all the logic), `host.ts` + `windowsHost.ts` (a PowerShell NotifyIcon that only displays: JSON lines in,
   `click <id>` out; another OS = another host, no dependency).
+- `src/hosts/`: the hosts helper (`porlocal hosts install`): a PowerShell script copied under Program Files, run as
+  SYSTEM by a task the user may only run, that rewrites only the `# porlocal begin/end` block with `*.localhost` names.
 - `src/api.ts`: the API's response types, types only; `src/projectView.ts`: the one view (groups of linked
   checkouts, then checkout by checkout) the dashboard and `porlocal status` both show. The dashboard imports both: no node code there.
 - `docs/`: the showcase page (GitHub Pages, porlocal.lxtz.fr, outside Git LFS), not documentation; `pnpm screenshots`

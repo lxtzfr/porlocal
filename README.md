@@ -12,6 +12,10 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
 
 - **Ports**: each service gets its declared port when free, another one when not (said, never silently), and every
   `.env.local` reading it is rewritten; `porlocal ports` shows who holds each port.
+- **Local names**: every HTTP service of a known checkout is also `http://<name>` with no port
+  (`http://web-2.acme.localhost`, named by wt), served by the daemon's proxy on `127.0.0.1:80` wherever its port moved,
+  WebSocket included; the dashboard is `http://porlocal.localhost`. `porlocal hosts install` (once, one Windows prompt)
+  makes Node and .NET resolve the names too, and `.env.local` URLs then use them; `porlocal hosts` says where it stands.
 - **Supervised dev servers**: started by `porlocal run` / `up` or from the dashboard, they stop when the terminal, IDE or
   Claude Code session that started them ends (30 s grace), unless kept; they outlive a daemon restart.
 - **Dashboard** (`porlocal dashboard`, served by the daemon on `127.0.0.1:4780`, pushed live):

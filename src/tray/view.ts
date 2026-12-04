@@ -47,7 +47,11 @@ export function trayView(state: StateResponse | null, prev: StateResponse | null
     }
   }
 
-  const services: TrayItem[] = live.map((p) => ({ id: `open:${p.port}`, label: `${p.id}  :${p.port}${p.status === 'starting' ? ' (starting)' : ''}` }))
+  const services: TrayItem[] = live.map((p) => {
+    const url = p.url ?? `http://localhost:${p.port}`
+    const named = !url.startsWith('http://localhost:')
+    return { id: `open:${url}`, label: `${p.id}  ${named ? url.slice('http://'.length) : `:${p.port}`}${p.status === 'starting' ? ' (starting)' : ''}` }
+  })
   return {
     icon: failed.length || orphaned.length ? 'warn' : 'ok',
     tooltip: `porlocal: ${parts.join(', ')}`.slice(0, TOOLTIP_MAX),

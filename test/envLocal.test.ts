@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { dependsOn, expandCommand, injectedEnv, readBlock, resolveEnv, writeBlock } from '../src/envLocal.js'
+import { cachedHostOf } from '../src/hostNames.js'
 import { normalize, preferredPort, resolveWorkspace } from '../src/workspace.js'
 import { repo, START } from './fixtures.js'
 
@@ -55,6 +56,19 @@ VITE_API_URL=http://other:3001
     expect(dependsOn(w, normalize(server2), 'api')).toBe(false)
     expect(dependsOn({ ...w, links: { server: 2 } }, normalize(server2), 'api')).toBe(true)
     const portOf = (ws: string, s: string) => preferredPort(resolveWorkspace(ws), s)
-    expect(expandCommand('vite --port {port} --api {url:server/api}', w, 4100, portOf)).toBe('vite --port 4100 --api http://localhost:3001')
+    expect(expandCommand('vite --port {port} --api {url:server/api}', w, 'web', 4100, portOf)).toBe('vite --port 4100 --api http://localhost:3001')
+  })
+
+  it('renders {url:...} with the host names of wt when they are served, {port:...} unchanged', () => {
+    const { server, web } = layout()
+    const w = resolveWorkspace(web)
+    const portOf = (ws: string, s: string) => preferredPort(resolveWorkspace(ws), s)
+    // No origin remote: the org is the parent folder (`ws`).
+    const hostOf = cachedHostOf()
+    expect(resolveEnv(w, portOf, hostOf).values).toEqual({ PORT: '3000', VITE_API_URL: 'http://server.ws.localhost' })
+    expect(resolveEnv(resolveWorkspace(server), portOf, hostOf).values.WEB_URL).toBe('http://web.ws.localhost')
+    expect(expandCommand('vite --open {url} --api {url:server/api}', w, 'web', 4100, portOf, hostOf)).toBe('vite --open http://web.ws.localhost --api http://server.ws.localhost')
+    // A service declared without a port has no name: it keeps its port rather than losing the key.
+    expect(hostOf({ path: normalize(web), main: normalize(web), repo: 'web', n: 1, service: 'nope' })).toBeUndefined()
   })
 })

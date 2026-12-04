@@ -34,7 +34,7 @@ host.onExit((code) => {
 })
 
 const actions: Record<string, () => Promise<unknown> | void> = {
-  dashboard: () => openUrl(DAEMON_URL),
+  dashboard: () => openUrl(current?.names.dashboard ?? DAEMON_URL),
   'daemon:start': () => ensureDaemon(),
   'daemon:stop': () => stopDaemon(),
   'daemon:restart': async () => {
@@ -45,9 +45,10 @@ const actions: Record<string, () => Promise<unknown> | void> = {
 }
 host.onClick(async (id) => {
   log.info(`click ${id}`)
-  const port = /^open:(\d+)$/.exec(id)?.[1]
+  // Only an http URL of this machine: the id comes back from the host process.
+  const url = /^open:(http:\/\/(?:localhost:\d+|[a-z0-9.-]+\.localhost(?::\d+)?))$/.exec(id)?.[1]
   try {
-    if (port) openUrl(`http://localhost:${port}`)
+    if (url) openUrl(url)
     else await actions[id]?.()
   } catch (err) {
     log.error(id, err)

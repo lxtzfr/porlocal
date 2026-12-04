@@ -47,6 +47,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "@lxtzfr/wt",
       "esbuild"
     ]
   },
@@ -65,6 +66,6 @@
     }
   },
   "dependencies": {
-    "@lxtzfr/wt": "github:lxtzfr/wt#v2.2.0"
+    "@lxtzfr/wt": "github:lxtzfr/wt#v2.3.0"
   }
 }

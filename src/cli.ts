@@ -5,11 +5,13 @@ import { basename } from 'node:path'
 import { openUrl } from './opener.js'
 import { trayHostSupported } from './tray/host.js'
 import { DAEMON_LOG, DAEMON_URL, TRAY_LOG } from './paths.js'
+import { installHelper } from './hosts/helper.js'
 import { registerProject } from '@lxtzfr/wt'
 import { readMsysParents } from './procs.js'
 import { resolveWorkspace, workspaceLabel } from './workspace.js'
-import type { Lease, MachineResponse, Managed, ProjectPort, StateResponse, Zombie } from './api.js'
+import type { Lease, LocalNamesStatus, MachineResponse, Managed, ProjectPort, StateResponse, Zombie } from './api.js'
 import { projectView, slotLabel, targetLabel } from './projectView.js'
+import { serviceUrl } from './urls.js'
 
 const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports (optional: projects run without it)
 
@@ -27,6 +29,8 @@ const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports
   porlocal device unbind --port <device port> [--device <serial>] | device ls
   porlocal dashboard | daemon start|status|stop | daemon autostart [on|off]   autostart: daemon + tray at Windows login
   porlocal tray [status|stop]          notification-area icon: daemon status, dashboard, services (Windows)
+  porlocal hosts [install|uninstall]   local names (http://web-2.veezbot.localhost, no port): status, or install the
+                                       helper writing them in the hosts file (one UAC prompt) so Node and .NET resolve them
 
   <cmd> may use {port}, {url}, {port:<repo>/<service>}, {url:<repo>/<service>}. The owner (default: the terminal,
   IDE or Claude Code session that ran porlocal) dying stops the process after --grace (30 s).`
@@ -75,7 +79,7 @@ function defaultService(): string {
 
 function describe(p: Managed): string {
   const state = p.status === 'ready' ? 'ready' : p.status === 'starting' ? 'still starting (porlocal logs to follow)' : `${p.status}${p.exitCode != null ? ` (code ${p.exitCode})` : ''}`
-  const head = `${p.id} on http://localhost:${p.port}: ${state}, PID ${p.pid}, owner ${p.owner ? `${p.owner.name} (${p.owner.pid})` : 'none'}`
+  const head = `${p.id} on ${p.url ?? `http://localhost:${p.port}`}${p.url && !p.url.includes('://localhost:') ? ` (port ${p.port})` : ''}: ${state}, PID ${p.pid}, owner ${p.owner ? `${p.owner.name} (${p.owner.pid})` : 'none'}`
   return [head, ...(p.notes ?? []).map((note) => `  ${note}`)].join('\n')
 }
 
@@ -103,6 +107,18 @@ async function run(args: Args, service?: string): Promise<Managed> {
   })
   console.log(describe(p))
   return p
+}
+
+/** The names in one line, and what is missing for `.env.local` to use them. */
+function describeNames(n: LocalNamesStatus): string {
+  const proxy = n.proxy.listening ? `proxy on 127.0.0.1:${n.proxy.port}` : `proxy down (${n.proxy.error ?? 'starting'})`
+  const helper = {
+    installed: n.hosts.inSync ? 'hosts file in step' : `hosts file not in step${n.hosts.error ? ` (${n.hosts.error})` : ' yet'}`,
+    missing: 'hosts helper not installed (porlocal hosts install): browsers only',
+    other: 'hosts helper installed for another porlocal home: browsers only',
+    unsupported: `no hosts helper on ${process.platform}: browsers only`,
+  }[n.hosts.helper]
+  return `names: ${n.active ? 'on, .env.local URLs use them' : 'off, .env.local URLs use ports'}; ${proxy}; ${helper}${n.dashboard ? `; dashboard ${n.dashboard}` : ''}`
 }
 
 function printTable(rows: string[][]): void {
@@ -142,6 +158,14 @@ async function main(): Promise<void> {
     return console.log(`tray running (PID ${await ensureTray()})`)
   }
 
+  if (command === 'hosts' && (sub === 'install' || sub === 'uninstall')) {
+    console.log(`porlocal: ${sub === 'install' ? 'installing' : 'removing'} the hosts helper: accept the Windows prompt (UAC)`)
+    installHelper(sub === 'uninstall')
+    console.log(sub === 'install' ? 'hosts helper installed: porlocal keeps the "# porlocal begin" block of the hosts file in step' : 'hosts helper and its hosts file block removed')
+    if (await daemonUp()) console.log(describeNames(await api<LocalNamesStatus>('/api/names/recheck', {})))
+    return
+  }
+
   await ensureDaemon()
   switch (command) {
     case 'run': {
@@ -156,10 +180,18 @@ async function main(): Promise<void> {
       for (const name of names) await run({ ...args, cmd: undefined }, name).catch((err) => console.error(`porlocal: ${name}: ${err.message}`))
       return
     }
+    case 'hosts': {
+      if (sub) fail('hosts [install|uninstall]')
+      const n = (await api<StateResponse>('/api/state')).names
+      if (args.flags.json) return console.log(JSON.stringify(n, null, 2))
+      return console.log(describeNames(n))
+    }
     case 'status': {
       const [state, machine] = await Promise.all([api<StateResponse>('/api/state'), api<MachineResponse>('/api/machine')])
       const groups = projectView(state, machine)
       if (args.flags.json) return console.log(JSON.stringify(groups, null, 2))
+      console.log(`${describeNames(state.names)}
+`)
       if (!groups.length) return console.log('nothing known yet (porlocal run in a checkout)')
       const views = groups.flatMap((g) => g.checkouts)
       for (const { group, checkouts } of groups) {
@@ -174,6 +206,7 @@ async function main(): Promise<void> {
               r.port === null ? '-' : String(r.port),
               r.hand?.length ? 'started by hand' : r.process ? r.process.status : 'not running',
               [
+                r.host && state.names.proxy.listening ? serviceUrl(state.names, r.host, 0) : '',
                 r.portState?.status === 'conflict' && r.portState.holder ? `port taken by ${r.portState.holder.kind === 'porlocal' ? r.portState.holder.id : `${r.portState.holder.name} ${r.portState.holder.pid}`}` : '',
                 r.moved ? `moved from ${r.moved.port}` : '',
                 r.hand?.length ? `PID ${r.hand.map((z) => z.pid).join(', ')}${r.hand.some((z) => z.orphan) ? ', orphan' : ''}, $ ${r.hand[0]!.cmd}` : '',

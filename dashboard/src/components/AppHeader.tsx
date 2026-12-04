@@ -2,6 +2,7 @@ import { ActionIcon, Container, Group, Popover, Stack, Text, Tooltip, UnstyledBu
 import { IconAnchor, IconChevronRight, IconMoon, IconSun } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import type { LocalNamesStatus } from '../../../src/api'
 import { targetKey } from '../highlight'
 import { useProjects } from '../projects'
 import { Dot } from './cells'
@@ -55,7 +56,29 @@ function Issues() {
   )
 }
 
-/** Logo (home), then the machine in three words: running, issues, connection. */
+/** The local names (`http://web-2.acme.localhost`): served or not, and whether apps' `.env.local` use them. */
+function Names({ names }: { names: LocalNamesStatus }) {
+  const { proxy, hosts } = names
+  const [color, word, tip] = !proxy.listening
+    ? ['gray', 'no names', `Services are on their ports only: ${proxy.error ?? 'the proxy is starting'}.`]
+    : !names.active
+      ? ['yellow', 'names: browsers', hosts.helper === 'unsupported'
+          ? 'Names open in browsers. Apps keep ports in .env.local (no hosts helper on this OS).'
+          : `Names open in browsers. For Node and .NET to resolve them too, and .env.local to use them: porlocal hosts install (one Windows prompt).${hosts.helper === 'other' ? ' (Installed for another porlocal home.)' : ''}`]
+      : hosts.error || !hosts.inSync
+        ? ['yellow', 'names', `.env.local uses the names, but the hosts file is not in step: ${hosts.error ?? 'being written'}.`]
+        : ['teal', 'names', `Every HTTP service has a name without a port (proxy on 127.0.0.1:${proxy.port}, hosts file in step); .env.local uses them.`]
+  return (
+    <Tooltip label={tip} multiline maw={360}>
+      <Group gap={6} wrap="nowrap">
+        <Dot color={color} />
+        <Text size="sm" c={color === 'teal' ? 'dimmed' : undefined}>{word}</Text>
+      </Group>
+    </Tooltip>
+  )
+}
+
+/** Logo (home), then the machine in a few words: running, issues, names, connection. */
 export function AppHeader({ live }: { live: boolean }) {
   const { state } = useProjects()
   const s = state.data
@@ -77,6 +100,7 @@ export function AppHeader({ live }: { live: boolean }) {
             </Group>
           )}
           <Issues />
+          {s?.names && <Names names={s.names} />}
           <Tooltip label={live ? `Connected · last change ${new Date(state.dataUpdatedAt).toLocaleTimeString()}` : 'Reconnecting to the daemon…'}>
             <Group gap={6} wrap="nowrap">
               <Dot color={live ? 'teal' : 'red'} />

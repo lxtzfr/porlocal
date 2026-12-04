@@ -2,7 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { registerProject } from '@lxtzfr/wt'
-import { dependsOn, expandCommand, injectedEnv, resolveEnv, writeBlock, type PortOf } from '../envLocal.js'
+import { dependsOn, expandCommand, injectedEnv, readBlock, resolveEnv, writeBlock, type PortOf } from '../envLocal.js'
+import type { HostOf } from '../hostNames.js'
 import type { Logger } from '../log.js'
 import { DYNAMIC_RANGE, LOGS_DIR } from '../paths.js'
 import { isFree, portHolder, waitListening } from '../ports.js'
@@ -42,6 +43,8 @@ export class Supervisor {
   onPortChange: (workspace: string, service: string, port: number) => void = () => {}
   /** The dev processes of known checkouts porlocal did not launch (set by the daemon, which scans the machine). */
   zombies: () => Zombie[] = () => []
+  /** Set while porlocal serves the host names (`LocalNames`): `{url:...}` then render `http://<host>`. */
+  private hostOf: HostOf | undefined
 
   constructor(private readonly log: Logger) {
     for (const p of this.state.processes) {
@@ -96,6 +99,11 @@ export class Supervisor {
 
   find(id: string): Managed | undefined {
     return this.state.processes.find((p) => p.id === id)
+  }
+
+  /** What a `<host>` is served from: only a process porlocal runs, never one started by hand on its port. */
+  runningPort(workspace: string, service: string): number | undefined {
+    return this.running(workspace, service)?.port
   }
 
   private running(workspace: string, service: string): Managed | undefined {
@@ -174,10 +182,32 @@ export class Supervisor {
   /** Rewrites `.env.local` of `ws`; returns the values (also injected into the process). */
   writeEnv(ws: Workspace): Record<string, string> {
     if (Object.keys(ws.env).length === 0) return {}
-    const { values, skipped } = resolveEnv(ws, this.portOf)
+    const { values, skipped } = resolveEnv(ws, this.portOf, this.hostOf)
     if (writeBlock(ws.path, values)) this.log.info(`${workspaceLabel(ws)}: .env.local rewritten (${Object.entries(values).filter(([k]) => !/DATABASE/i.test(k)).map(([k, v]) => `${k}=${v}`).join(', ')})`)
     for (const reason of skipped) this.log.warn(`${workspaceLabel(ws)}: .env.local kept ${reason}`)
     return values
+  }
+
+  /**
+   * Host names served or not any more: rewrite the `.env.local` block of every checkout in `paths` that has one and
+   * restart what porlocal runs where it changed (its env was injected at start), as a port move does.
+   */
+  setHostOf(hostOf: HostOf | undefined, paths: string[]): void {
+    this.hostOf = hostOf
+    for (const path of paths) {
+      if (!existsSync(path)) continue
+      const ws = resolveWorkspace(path)
+      const block = readBlock(ws.path)
+      // Never a `.env.local` created unasked: a checkout without its block has nothing pointing anywhere yet.
+      if (Object.keys(block).length === 0) continue
+      const before = JSON.stringify(block)
+      this.writeEnv(ws)
+      if (JSON.stringify(readBlock(ws.path)) === before) continue
+      for (const p of this.state.processes.filter((x) => x.workspace === ws.path && !x.stopCmd && (x.status === 'starting' || x.status === 'ready'))) {
+        this.log.info(`${p.id}: restarting, its URLs now ${hostOf ? 'use host names' : 'use ports'}`)
+        void this.restart(p.id).catch((err) => this.log.error(`${p.id}: restart failed`, err))
+      }
+    }
   }
 
   /** A port moved: rewrite the `.env.local` of every checkout reading it and restart what porlocal runs there. */
@@ -264,7 +294,7 @@ export class Supervisor {
       owner = { pid: req.ownerPid, name: processTable().get(req.ownerPid)?.name ?? '?' }
     }
 
-    const expanded = expandCommand(cmd, ws, port, this.portOf)
+    const expanded = expandCommand(cmd, ws, req.service, port, this.portOf, this.hostOf)
     const logFile = join(LOGS_DIR, `${id.replace(/[\\/:@]/g, '_')}.log`)
     const env = { ...req.env, ...injectedEnv(ws, values), PORT: String(port) }
     const fd = this.openLog(logFile, `\n--- ${new Date().toISOString()} porlocal: ${expanded} (port ${port})\n`)
@@ -291,7 +321,7 @@ export class Supervisor {
       service: req.service,
       port,
       cmd: expanded,
-      ...(stop ? { stopCmd: expandCommand(stop, ws, port, this.portOf) } : {}),
+      ...(stop ? { stopCmd: expandCommand(stop, ws, req.service, port, this.portOf, this.hostOf) } : {}),
       pid: child.pid,
       owner,
       graceMs: (req.graceSec ?? DEFAULT_GRACE_MS / 1000) * 1000,

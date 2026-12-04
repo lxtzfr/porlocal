@@ -27,7 +27,8 @@ const remote = (slug) => ({ slug, url: `https://github.com/${slug}` })
 const link = (key, workspace, service, port, status = 'ok', extra = {}) => ({ key, workspace, service, port, status, ...extra })
 const checkout = (path, slug, label, slot, branch, declared, uses = [], usedBy = [], extra = {}) => ({
   path, repo: label.replace(/-\d+$/, ''), slot, free: false, slotActions: slot !== null && slot > 1, label,
-  remote: slug ? remote(slug) : null, branch, issueUrl: null, declared: declared.map(([service, run]) => ({ service, run })), uses, usedBy, ...extra,
+  remote: slug ? remote(slug) : null, branch, issueUrl: null, declared: declared.map(([service, run]) => ({ service, run })), uses, usedBy,
+  hosts: Object.fromEntries(declared.filter(() => hostOf[label]).map(([service]) => [service, hostOf[label]])), ...extra,
 })
 
 const processes = [
@@ -41,9 +42,14 @@ const processes = [
   proc('C:/dev/blog', 'blog', 'web', 3000, 'pnpm dev', 48 * min),
   proc('C:/dev/notes', 'notes', 'docs', 4500, 'pnpm docs:dev', 2 * 24 * 60 * min, { status: 'stopped', stopReason: 'stopped by request', owner: null }),
 ]
+// Local names (wt's): the databases are `"http": false`, so they keep their port.
+const host = (label, owner) => `${label}.${owner}.localhost`
+const hostOf = { api: host('api', 'acme'), web: host('web', 'acme'), mobile: host('mobile', 'acme'), 'api-2': host('api-2', 'acme'), 'web-2': host('web-2', 'acme'), blog: host('blog', 'you'), notes: host('notes', 'you') }
+for (const p of processes) p.url = hostOf[p.label] ? `http://${hostOf[p.label]}` : `http://localhost:${p.port}`
 const leases = processes.map((p) => ({ workspace: p.workspace, service: p.service, port: p.port }))
 const state = {
   processes,
+  names: { active: true, proxy: { port: 80, listening: true }, hosts: { helper: 'installed', inSync: true }, dashboard: 'http://porlocal.localhost' },
   leases,
   bindings: [{ workspace: `${A}/mobile`, service: 'metro', devicePort: 8081, device: 'all', hostPort: 8081 }],
   devices: ['Pixel 8 · 3A1B2C'],
@@ -66,7 +72,7 @@ const checkouts = [
   checkout(`${A}/mobile`, 'acme/mobile', 'mobile', 1, 'main', [['metro', 'pnpm start']], [link('API_URL', `${A}/api`, 'api', 4310)]),
   checkout(`${A}.wt/api-2`, 'acme/api', 'api-2', 2, '42-search', [['api', 'pnpm dev']], [link('DATABASE_URL', `${A}/workspace`, 'db', 5432)], [], { issueUrl: 'https://github.com/acme/api/issues/42' }),
   checkout(`${A}.wt/web-2`, 'acme/web', 'web-2', 2, '42-search', [['web', 'pnpm dev']], [
-    link('API_URL', `${A}.wt/api-2`, 'api', 4320, 'stale', { written: 'http://localhost:4310', expected: 'http://localhost:4320' }),
+    link('API_URL', `${A}.wt/api-2`, 'api', 4320, 'stale', { written: 'http://api.acme.localhost', expected: 'http://api-2.acme.localhost' }),
   ], [], { issueUrl: 'https://github.com/acme/web/issues/42' }),
   checkout('C:/dev/blog', 'you/blog', 'blog', 1, 'main', [['web', 'pnpm dev']]),
   checkout('C:/dev/notes', 'you/notes', 'notes', 1, 'main', [['docs', 'pnpm docs:dev']]),

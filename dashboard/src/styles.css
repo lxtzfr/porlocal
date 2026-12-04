@@ -92,6 +92,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
+}
+
+.port-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Needs attention: a red edge, one clickable line per issue. */
@@ -140,7 +147,7 @@ body {
 
 .pcard-line {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr) minmax(0, max-content);
   align-items: center;
   column-gap: 10px;
   min-height: 28px;

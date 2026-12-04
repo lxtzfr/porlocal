@@ -1,12 +1,13 @@
 import { ActionIcon, Anchor, Badge, Group, Menu, Stack, Text, Tooltip } from '@mantine/core'
-import { IconDots, IconExternalLink, IconFileText, IconPin, IconPlayerPlay, IconPlayerStop, IconRefresh, IconTrash } from '@tabler/icons-react'
+import { IconDots, IconFileText, IconPin, IconPlayerPlay, IconPlayerStop, IconRefresh, IconTrash } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import type { PortHolder, Zombie } from '../../../src/api'
 import type { Proc, ServiceRow } from '../../../src/projectView'
-import { useProcessAction, useStartService, type ProcessAction } from '../api'
+import { serviceUrl } from '../../../src/urls'
+import { useDaemonState, useProcessAction, useStartService, type ProcessAction } from '../api'
 import { ago, isRunning } from '../format'
 import { targetKey, useIsHighlighted } from '../highlight'
-import { Dot } from './cells'
+import { Dot, ServiceLink } from './cells'
 import { KillButton } from './KillButton'
 
 const icon = { size: 18, stroke: 1.6 }
@@ -27,14 +28,14 @@ function Action({ label, children, color, onClick, loading }: { label: string; c
 const holderName = (h: PortHolder | null) => (!h ? 'nothing' : h.kind === 'porlocal' ? `porlocal ${h.id}` : `${h.name} (PID ${h.pid})`)
 
 function Port({ r }: { r: ServiceRow }) {
+  const names = useDaemonState().data?.names
   if (r.port === null) return <Text size="sm" c="dimmed">—</Text>
   const conflict = r.portState?.status === 'conflict' ? r.portState : undefined
+  // A name only for what porlocal runs: the proxy never serves a server started by hand.
+  const url = r.process?.url ?? (r.process ? serviceUrl(names, r.host, r.port) : `http://localhost:${r.port}`)
   return (
-    <Group gap={6} wrap="nowrap">
-      <Anchor href={`http://localhost:${r.port}`} target="_blank" rel="noopener" size="sm" ff="monospace" className="port">
-        :{r.port}
-        <IconExternalLink size={13} stroke={1.8} />
-      </Anchor>
+    <Group gap={6} wrap="nowrap" miw={0}>
+      <ServiceLink url={url} port={r.port} />
       {conflict && <Badge color="red" variant="light" size="xs" tt="none">taken by {holderName(conflict.holder)}</Badge>}
       {r.moved && (
         <Tooltip label={`Its declared port ${r.moved.port} is held by ${holderName(r.moved.holder)}`}>

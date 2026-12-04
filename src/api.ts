@@ -47,6 +47,8 @@ export interface Managed {
   root?: number
   /** What the run did beyond starting it (a port move, dependents restarted): in the API answer, never persisted. */
   notes?: string[]
+  /** Where a browser opens it: `http://<host>` while the proxy serves its name, else `http://localhost:<port>`; in the API answer only. */
+  url?: string
 }
 
 export interface State {
@@ -106,6 +108,8 @@ export interface CheckoutLink {
   /** The value in `.env.local` and the one it should hold, when they differ. */
   written?: string | null
   expected?: string
+  /** The target's local host name, if it is an HTTP service. */
+  host?: string
 }
 
 /** A service of `package.json` `localDev.services` with a `run` command: what porlocal can start there. */
@@ -130,6 +134,8 @@ export interface Checkout {
   branch: string | null
   issueUrl: string | null
   declared: DeclaredService[]
+  /** Its HTTP services' local host names (`web-2.veezbot.localhost`), by service. */
+  hosts: Record<string, string>
   uses: CheckoutLink[]
   usedBy: { workspace: string; label: string; key: string; service: string; status: LinkStatus }[]
 }
@@ -168,8 +174,22 @@ export interface MachineResponse {
   groups: ProjectGroup[]
 }
 
+/**
+ * The local host names: the proxy serving them, the hosts helper making them resolve outside browsers (Windows), and
+ * whether `.env.local` uses them (`active`: both in place).
+ */
+export interface LocalNamesStatus {
+  active: boolean
+  proxy: { port: number; listening: boolean; error?: string }
+  /** installed: for this porlocal home; other: for another one; missing: `porlocal hosts install`; unsupported: no helper on this OS. */
+  hosts: { helper: 'installed' | 'missing' | 'other' | 'unsupported'; inSync: boolean; error?: string }
+  /** The dashboard's own name while the proxy serves it. */
+  dashboard: string | null
+}
+
 export interface StateResponse {
   processes: (Managed & { ownerAlive: boolean | null })[]
+  names: LocalNamesStatus
   leases: Lease[]
   bindings: (Binding & { hostPort: number | undefined })[]
   devices: string[]

@@ -1,10 +1,10 @@
-import { Anchor, Group, Paper, Stack, Text } from '@mantine/core'
-import { IconChevronRight, IconExternalLink } from '@tabler/icons-react'
+import { Group, Paper, Stack, Text } from '@mantine/core'
+import { IconChevronRight } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import type { KeyboardEvent } from 'react'
 import type { Project } from '../projects'
 import { isRunning } from '../format'
-import { Dot } from './cells'
+import { Dot, ServiceLink } from './cells'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -25,7 +25,7 @@ function running(p: Project) {
     g.checkouts.flatMap((v) =>
       v.services
         .filter((r) => r.process && isRunning(r.process.status))
-        .map((r) => ({ key: v.checkout.path + r.service, service: r.service, repo: several ? v.checkout.label : null, port: r.port, starting: r.process!.status === 'starting' })),
+        .map((r) => ({ key: v.checkout.path + r.service, service: r.service, repo: several ? v.checkout.label : null, port: r.port, url: r.process!.url, starting: r.process!.status === 'starting' })),
     ),
   )
 }
@@ -57,12 +57,7 @@ export function ProjectCard({ p }: { p: Project }) {
                 {l.service}
                 {l.repo && <Text span size="xs" c="dimmed"> · {l.repo}</Text>}
               </Text>
-              {l.port !== null && (
-                <Anchor href={`http://localhost:${l.port}`} target="_blank" rel="noopener" size="sm" ff="monospace" className="port" onClick={(e) => e.stopPropagation()}>
-                  :{l.port}
-                  <IconExternalLink size={13} stroke={1.8} />
-                </Anchor>
-              )}
+              {l.port !== null && <ServiceLink url={l.url ?? `http://localhost:${l.port}`} port={l.port} />}
             </div>
           ))}
         </Stack>

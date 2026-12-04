@@ -1,18 +1,20 @@
-// `.env.local` block as wt writes it, filled with the ports porlocal leased instead of the declared ones. What it
-// can't resolve (`{database:...}` without the main `.env`, a target with no port) keeps the block's current value.
+// `.env.local` block as wt writes it, filled with the ports porlocal leased instead of the declared ones, and its
+// `{url:...}` with the services' host names when porlocal serves them (`hostOf`). What it can't resolve
+// (`{database:...}` without the main `.env`, a target with no port) keeps the block's current value.
 
 import { join } from 'node:path'
-import { envRefs as wtEnvRefs, LOCAL_ENV, readBlock, readEnv, resolveEnv as wtResolveEnv, writeBlock } from '@lxtzfr/wt'
+import { envRefs as wtEnvRefs, LOCAL_ENV, readBlock, readEnv, refTarget as wtRefTarget, resolveEnv as wtResolveEnv, writeBlock, type Target } from '@lxtzfr/wt'
+import { targetOf, type HostOf } from './hostNames.js'
 import { refTarget, type Workspace } from './workspace.js'
 
 export { LOCAL_ENV, readBlock, writeBlock } from '@lxtzfr/wt'
 
 export type PortOf = (workspace: string, service: string) => number | undefined
 
-/** `localDev.env` of `ws` with every placeholder resolved, its `{port:...}` / `{url:...}` through `portOf`. */
-export function resolveEnv(ws: Workspace, portOf: PortOf): { values: Record<string, string>; skipped: string[] } {
+/** `localDev.env` of `ws` with every placeholder resolved, its `{port:...}` / `{url:...}` through `portOf` and `hostOf`. */
+export function resolveEnv(ws: Workspace, portOf: PortOf, hostOf?: HostOf): { values: Record<string, string>; skipped: string[] } {
   const current = readBlock(ws.path)
-  const resolved = wtResolveEnv(ws, { env: ws.env, portOf: (t) => portOf(t.path, t.service) })
+  const resolved = wtResolveEnv(ws, { env: ws.env, portOf: (t) => portOf(t.path, t.service), hostOf })
   const values = { ...resolved.values }
   for (const { key } of resolved.skipped) if (current[key] !== undefined) values[key] = current[key]
   // Back in the declared order: a kept value goes where its key is.
@@ -29,16 +31,21 @@ export function injectedEnv(ws: Pick<Workspace, 'path'>, values: Record<string, 
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, file[key] ?? value]))
 }
 
-/** `{port}` / `{url}` (this service), `{port:<ref>}` / `{url:<ref>}` in a command line. */
-export function expandCommand(cmd: string, ws: Workspace, port: number, portOf: PortOf): string {
+const urlOf = (port: number, target: () => Target, hostOf?: HostOf) => {
+  const host = hostOf?.(target())
+  return host ? `http://${host}` : `http://localhost:${port}`
+}
+
+/** `{port}` / `{url}` (this service), `{port:<ref>}` / `{url:<ref>}` in a command line, URLs as in `.env.local`. */
+export function expandCommand(cmd: string, ws: Workspace, service: string, port: number, portOf: PortOf, hostOf?: HostOf): string {
   return cmd
     .replace(/\{port\}/g, String(port))
-    .replace(/\{url\}/g, `http://localhost:${port}`)
+    .replace(/\{url\}/g, () => urlOf(port, () => targetOf(ws, service), hostOf))
     .replace(/\{(port|url):([^}]+)\}/g, (match, kind: string, ref: string) => {
       const target = refTarget(ws, ref)
       const p = portOf(target.workspace, target.service)
       if (p === undefined) return match
-      return kind === 'url' ? `http://localhost:${p}` : String(p)
+      return kind === 'url' ? urlOf(p, () => wtRefTarget(ws, ref), hostOf) : String(p)
     })
 }
 
