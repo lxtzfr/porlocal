@@ -3,7 +3,8 @@ import { mkdirSync, openSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { DAEMON_LOG, DAEMON_URL, HOME, TRAY_LOG, TRAY_PID } from './paths.js'
+import { daemon } from './daemonConfig.js'
+import { DAEMON_URL, HOME, TRAY_LOG, TRAY_PID } from './paths.js'
 import { isAlive, killTree } from './procs.js'
 
 export class ApiError extends Error {}
@@ -39,32 +40,33 @@ export async function streamEvents(path: string, onEvent: (event: string, data: 
   }
 }
 
+/** Whether the porlocal daemon runs: it answers as porlocal (or as a daemon older than the shared module), or is busy. */
 export async function daemonUp(): Promise<boolean> {
+  const probe = await daemon.probe()
+  return probe.state === 'busy' || (probe.state === 'up' && (probe.health.name === undefined || probe.health.name === daemon.name))
+}
+
+// The module's errors (did not start, port taken by another daemon) are for the user, not a stack trace.
+const userError = (err: unknown): never => {
+  throw new ApiError((err as Error).message)
+}
+
+/** Stops the daemon and returns once its process is gone (so a `start` right after starts a new one); null: none ran. */
+export const stopDaemon = (): Promise<number | null> => daemon.stop().catch(userError)
+
+/** Starts the daemon unless it runs; one running an older build of this checkout is restarted first. */
+export async function ensureDaemon(): Promise<{ pid: number; started: boolean }> {
   try {
-    await api('/api/health')
-    return true
-  } catch {
-    return false
+    const restarted = await daemon.restartIfStale()
+    if (restarted) console.error(`porlocal: ${restarted}`)
+    const h = await daemon.start()
+    return { pid: h.pid, started: h.started || restarted !== null }
+  } catch (err) {
+    return userError(err)
   }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-/** Stops the daemon and returns once its process is gone (so a `start` right after starts a new one); null: none ran. */
-export async function stopDaemon(): Promise<number | null> {
-  let pid: number | undefined
-  try {
-    // A daemon older than this CLI answers no PID: then only its health check going down tells.
-    pid = (await api<{ pid?: number }>('/api/shutdown', {})).pid
-  } catch {
-    return null
-  }
-  for (let i = 0; i < 100; i++) {
-    if ((pid === undefined || !isAlive(pid)) && !(await daemonUp())) return pid ?? 0
-    await sleep(50)
-  }
-  throw new ApiError(`the daemon${pid ? ` (PID ${pid})` : ''} did not exit within 5 s: see ${DAEMON_LOG}`)
-}
 
 // Detached so it outlives the shell that started it (a Claude Code tool call, a terminal tab); output in its log.
 function spawnDetached(entry: string, logFile: string): number | undefined {
@@ -74,16 +76,6 @@ function spawnDetached(entry: string, logFile: string): number | undefined {
   const child = spawn(process.execPath, [main], { detached: true, stdio: ['ignore', out, out], windowsHide: true })
   child.unref()
   return child.pid
-}
-
-export async function ensureDaemon(): Promise<void> {
-  if (await daemonUp()) return
-  spawnDetached(join('daemon', 'main.js'), DAEMON_LOG)
-  for (let i = 0; i < 50; i++) {
-    await sleep(100)
-    if (await daemonUp()) return
-  }
-  throw new ApiError(`the daemon did not start: see ${DAEMON_LOG}`)
 }
 
 /** The tray's PID when it runs (its own pid file: it has no API). */

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 // The daemon runs detached without a console: on Windows, any console child spawned without windowsHide pops a window.
 const src = join(import.meta.dirname, '..', 'src')
-const files = readdirSync(src, { recursive: true, encoding: 'utf-8' }).filter((f) => /\.tsx?$/.test(f))
+const files = readdirSync(src, { recursive: true, encoding: 'utf-8' }).filter((f) => /\.(tsx?|mjs)$/.test(f))
 
 function calls(code: string): string[] {
   const found: string[] = []

@@ -60,3 +60,24 @@ describe('projectPorts', () => {
     expect(at(3005).expected).toBeUndefined()
   })
 })
+
+describe('projectPorts with the daemon registry', () => {
+  // A local daemon of a known checkout (brain's), announced in the registry: its port is its own.
+  const t = new Map(table).set(95, { pid: 95, ppid: 1, name: 'node.exe', cmd: 'node C:/Git/ws/web/bin/brain.mjs daemon run' })
+  const l = new Map(listening).set(95, [3201])
+  const daemons = [
+    { name: 'brain', port: 3201, pid: 95, url: 'http://127.0.0.1:3201', version: '1.0.0' },
+    { name: 'porlocal', port: 4780, pid: 90, url: 'http://127.0.0.1:4780', version: '0.1.0' },
+  ]
+
+  it('lists another daemon on its port as fine, leaves porlocal out', () => {
+    const rows = projectPorts(state, t, l, zombies, daemons)
+    expect(rows.find((r) => r.port === 3201)).toEqual({ port: 3201, status: 'ok', holder: { kind: 'daemon', name: 'brain', pid: 95 } })
+    expect(rows.find((r) => r.port === 4780)).toBeUndefined()
+  })
+
+  it('a project port taken by a daemon is a conflict that names it', () => {
+    const taken = { ...state, leases: [{ workspace: 'C:/Git/ws/docs', service: 'docs', port: 3201 }] } as unknown as State
+    expect(projectPorts(taken, t, l, [], daemons).find((r) => r.port === 3201)).toMatchObject({ status: 'conflict', holder: { kind: 'daemon', name: 'brain' } })
+  })
+})

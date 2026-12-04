@@ -1,6 +1,7 @@
 {
   "mode": "hidden",
   "kits": [
-    "core"
+    "core",
+    "daemon"
   ]
 }

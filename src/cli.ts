@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-import { autostartStatus, disableAutostart, enableAutostart } from './autostart.js'
-import { api, ApiError, daemonUp, ensureDaemon, ensureTray, stopDaemon, stopTray, streamEvents, trayPid } from './client.js'
+import { api, ApiError, daemonUp, ensureDaemon, ensureTray, stopTray, streamEvents, trayPid } from './client.js'
 import { basename } from 'node:path'
-import { openUrl } from './opener.js'
-import { trayHostSupported } from './tray/host.js'
-import { DAEMON_LOG, DAEMON_URL, TRAY_LOG } from './paths.js'
+import { daemon } from './daemonConfig.js'
+import { DAEMON_COMMANDS, runDaemonCommand } from './my-stack/daemon/command.mjs'
+import { openUrl } from './my-stack/daemon/proc.mjs'
+import { traySupported } from './my-stack/daemon/tray.mjs'
+import { DAEMON_URL, TRAY_LOG } from './paths.js'
 import { installHelper } from './hosts/helper.js'
 import { registerProject } from '@lxtzfr/wt'
 import { readMsysParents } from './procs.js'
 import { processId, resolveWorkspace } from './workspace.js'
-import type { Lease, LocalNamesStatus, MachineResponse, Managed, ProjectPort, StateResponse, Zombie } from './api.js'
+import type { Lease, LocalNamesStatus, MachineResponse, Managed, PortHolder, ProjectPort, StateResponse, Zombie } from './api.js'
 import { processLabel, projectView, slotLabel, targetLabel } from './projectView.js'
 import { serviceUrl } from './urls.js'
 
@@ -27,7 +28,7 @@ const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports
   porlocal lease <service> [--new-port] | release <service>
   porlocal device bind <service|repo/service> --port <device port> [--device <serial>]
   porlocal device unbind --port <device port> [--device <serial>] | device ls
-  porlocal dashboard | daemon start|status|stop | daemon autostart [on|off]   autostart: daemon + tray at Windows login
+  porlocal dashboard | daemon ${DAEMON_COMMANDS}   autostart: daemon + tray at login
   porlocal tray [status|stop]          notification-area icon: daemon status, dashboard, services (Windows)
   porlocal hosts [install|uninstall]   local names (http://web-2.veezbot.localhost, no port): status, or install the
                                        helper writing them in the hosts file (one UAC prompt) so Node and .NET resolve them
@@ -121,6 +122,10 @@ function describeNames(n: LocalNamesStatus): string {
   return `names: ${n.active ? 'on, .env.local URLs use them' : 'off, .env.local URLs use ports'}; ${proxy}; ${helper}${n.dashboard ? `; dashboard ${n.dashboard}` : ''}`
 }
 
+function holderLabel(h: PortHolder): string {
+  return h.kind === 'porlocal' ? h.name : h.kind === 'daemon' ? `the ${h.name} daemon` : `${h.name} ${h.pid}`
+}
+
 function printTable(rows: string[][]): void {
   const widths = rows[0]!.map((_, i) => Math.max(...rows.map((r) => r[i]!.length)))
   for (const row of rows) console.log(row.map((c, i) => c.padEnd(widths[i]!)).join('  ').trimEnd())
@@ -132,20 +137,15 @@ async function main(): Promise<void> {
   if (!command || args.flags.help || args.flags.h) return console.log(USAGE)
 
   if (command === 'daemon') {
-    if (sub === 'status') return console.log((await daemonUp()) ? `running at ${DAEMON_URL} (log: ${DAEMON_LOG})` : 'not running')
-    if (sub === 'stop') {
-      const pid = await stopDaemon()
-      return console.log(pid === null ? 'not running' : `stopped${pid ? ` (PID ${pid})` : ''}: what it launched keeps running`)
+    const rest = sub ? args._.slice(1) : ['start']
+    if (rest[0] === 'start') {
+      const h = await ensureDaemon()
+      return console.log(`porlocal daemon ${h.started ? 'started' : 'running'} on ${DAEMON_URL} (PID ${h.pid})`)
     }
-    if (sub === 'autostart') {
-      const mode = args._[2]
-      if (mode === 'on') enableAutostart()
-      else if (mode === 'off') disableAutostart()
-      else if (mode) throw new ApiError('daemon autostart [on|off]')
-      return console.log(`autostart: ${autostartStatus()}`)
-    }
-    await ensureDaemon()
-    return console.log(`running at ${DAEMON_URL}`)
+    const wasUp = rest[0] === 'stop' && (await daemonUp())
+    process.exitCode = await runDaemonCommand(daemon, rest).catch((err) => fail((err as Error).message))
+    if (wasUp) console.log('what it launched keeps running')
+    return
   }
 
   // The tray needs no daemon: it shows it down and starts it from its menu.
@@ -154,7 +154,7 @@ async function main(): Promise<void> {
     if (sub === 'status') return console.log(pid ? `running (PID ${pid}, log: ${TRAY_LOG})` : 'not running')
     if (sub === 'stop') return console.log(stopTray() ? 'stopped' : 'not running')
     if (sub) fail('tray [status|stop]')
-    if (!trayHostSupported()) fail(`the tray icon is Windows-only for now (no ${process.platform} host yet)`)
+    if (!traySupported()) fail(`the tray icon is Windows-only for now (no ${process.platform} host yet)`)
     return console.log(`tray running (PID ${await ensureTray()})`)
   }
 
@@ -190,8 +190,10 @@ async function main(): Promise<void> {
       const [state, machine] = await Promise.all([api<StateResponse>('/api/state'), api<MachineResponse>('/api/machine')])
       const groups = projectView(state, machine)
       if (args.flags.json) return console.log(JSON.stringify(groups, null, 2))
-      console.log(`${describeNames(state.names)}
-`)
+      console.log(describeNames(state.names))
+      // A daemon of another checkout's older build has no registry yet.
+      if (machine.daemons?.length) console.log(`daemons: ${machine.daemons.map((d) => `${d.name} :${d.port}`).join(', ')}`)
+      console.log('')
       if (!groups.length) return console.log('nothing known yet (porlocal run in a checkout)')
       const views = groups.flatMap((g) => g.checkouts)
       for (const { group, checkouts } of groups) {
@@ -207,7 +209,7 @@ async function main(): Promise<void> {
               r.hand?.length ? 'started by hand' : r.process ? r.process.status : 'not running',
               [
                 r.host && state.names.proxy.listening ? serviceUrl(state.names, r.host, 0) : '',
-                r.portState?.status === 'conflict' && r.portState.holder ? `port taken by ${r.portState.holder.kind === 'porlocal' ? r.portState.holder.name : `${r.portState.holder.name} ${r.portState.holder.pid}`}` : '',
+                r.portState?.status === 'conflict' && r.portState.holder ? `port taken by ${holderLabel(r.portState.holder)}` : '',
                 r.moved ? `moved from ${r.moved.port}` : '',
                 r.hand?.length ? `PID ${r.hand.map((z) => z.pid).join(', ')}${r.hand.some((z) => z.orphan) ? ', orphan' : ''}, $ ${r.hand[0]!.cmd}` : '',
                 r.process?.owner ? `owner ${r.process.owner.name} ${r.process.owner.pid}` : '',
@@ -257,7 +259,7 @@ async function main(): Promise<void> {
       const ports = sub ? all.filter((p) => p.port === Number(sub)) : all
       if (args.flags.json) return console.log(JSON.stringify(ports, null, 2))
       if (!ports.length) return console.log(sub ? `${sub} is no port of the known projects` : 'no project port yet (porlocal run / lease)')
-      const holder = (p: ProjectPort) => (!p.holder ? '-' : p.holder.kind === 'porlocal' ? `porlocal ${p.holder.name}` : `${p.holder.name} (PID ${p.holder.pid})`)
+      const holder = (p: ProjectPort) => (!p.holder ? '-' : p.holder.kind === 'porlocal' ? `porlocal ${p.holder.name}` : p.holder.kind === 'daemon' ? `${p.holder.name} daemon` : `${p.holder.name} (PID ${p.holder.pid})`)
       printTable([
         ['port', 'status', 'service', 'held by', 'command'],
         ...ports.map((p) => [
@@ -265,7 +267,7 @@ async function main(): Promise<void> {
           p.status === 'moved' ? `moved -> ${p.movedTo}` : p.status,
           p.expected ? `${basename(p.expected.workspace)}/${p.expected.service}` : '',
           holder(p),
-          p.holder && p.holder.kind !== 'porlocal' ? p.holder.cmd.slice(0, 60) : '',
+          p.holder && 'cmd' in p.holder ? p.holder.cmd.slice(0, 60) : '',
         ]),
       ])
       return

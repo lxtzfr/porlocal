@@ -18,7 +18,9 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
 
 ## Layout
 
-- `src/cli.ts` (CLI, talks HTTP to the daemon, starts it detached on demand: `client.ts`; login start: `autostart.ts`).
+- `src/cli.ts` (CLI, talks HTTP to the daemon, starts it detached on demand: `client.ts`). `src/daemonConfig.ts`: the
+  daemon for both sides (health, shutdown, detached start, restart when stale, login autostart, registry) on the
+  shared daemon module, `src/my-stack/daemon/` (generated `.mjs` copies with JSDoc types, `allowJs`: never edited here).
 - `src/daemon/`: `main.ts`, `server.ts` (JSON API on 127.0.0.1:4780, SSE streams: `events.ts` feeds, `logTail.ts`;
   the built dashboard via `static.ts`), `supervisor.ts` (leases,
   processes, owners), `adb.ts` (device bindings), `zombies.ts` (dev processes of known checkouts not run by porlocal), `projectPorts.ts` (the projects' ports, their
@@ -26,9 +28,9 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
   down), `projectGroups.ts` (linked checkouts grouped, the project named; one machine snapshot feeds them all), `localNames.ts` (the host names: routes, the switch of `.env.local` to them) + `proxy.ts` (the
   reverse proxy on :80, `PORLOCAL_PROXY_PORT`), `wtActions.ts`
   (a slot's `free` / `done`: the repo's own `pnpm wt`, run in its main checkout; a repo without a `wt` script: none), `state.ts` (`~/.porlocal/state.json`, logs in `~/.porlocal/logs/`).
-- `src/tray/`: `main.ts` (`porlocal tray`, detached, outlives the daemon, fed by `/api/events`), `view.ts` (icon, menu,
-  balloons: all the logic), `host.ts` + `windowsHost.ts` (a PowerShell NotifyIcon that only displays: JSON lines in,
-  `click <id>` out; another OS = another host, no dependency).
+  Local daemons announced in `~/.porlocal/daemons/` (`listDaemons()`, this one too) are neither zombies nor port conflicts.
+- `src/tray/`: `main.ts` (`porlocal tray`, its own detached process, outlives the daemon, fed by `/api/events`; the icon
+  is the module's `startTray`), `view.ts` (anchor glyph, colours, menu, balloons: all the logic).
 - `src/hosts/`: the hosts helper (`porlocal hosts install`): a PowerShell script copied under Program Files, run as
   SYSTEM by a task the user may only run, that rewrites only the `# porlocal begin/end` block with `*.localhost` names.
 - `src/api.ts`: the API's response types, types only; `src/projectView.ts`: the one view (groups of linked
@@ -53,7 +55,9 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
   tree (`killTree`), re-adoption by PID or port holder.
 - The API stays local-only: Host header checked, POST JSON only (no cross-site form).
 - Live data is pushed, never polled by a client: a new view reads a `Feed` (`/api/events`) or its own SSE stream.
-- After each change under `src/` or `dashboard/`, Claude itself runs `pnpm build`, then restarts the running daemon (`node dist/cli.js
-  daemon stop`, the next command starts the new one; what it launched keeps running). The daemon runs `dist/`: a stale
-  build hides the fix (a "fixed" bug that still happens is a stale daemon first).
+- After each change under `src/` or `dashboard/`, Claude itself runs `pnpm build`: its `postbuild` restarts the running
+  daemon when it runs this checkout's build (what it launched keeps running), and every CLI command does the same. A
+  daemon running another checkout's build is left alone (`daemon status` says which); `node dist/cli.js daemon restart`
+  moves it here. A stale build hides the fix (a "fixed" bug that still happens is a stale daemon first). The tray is
+  its own process: `porlocal tray stop`, then `porlocal tray`, after a change under `src/tray/`.
 - Paths go through `normalize()` (realpath, `/`): git prints long paths, a cwd may be a Windows 8.3 short one.

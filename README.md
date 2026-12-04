@@ -28,6 +28,9 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
   - live logs, light and dark themes.
 - **Devices**: `adb reverse` mappings kept for every connected phone, re-applied when it reconnects.
 - **Tray icon** (Windows): green, yellow or grey, a balloon when something changes, the dashboard on click.
+- **Other local daemons**: one announcing itself in `~/.porlocal/daemons/<name>.json` (`name`, `port`, `pid`, `url`,
+  `version`) is listed by `porlocal status` and `porlocal ports` on its own port, never as a conflict or a process
+  started by hand.
 
 ## Install
 
@@ -80,8 +83,9 @@ Do not add a `porlocal` script to a project's `package.json`: the tool is option
 
 ## Development
 
-- `pnpm build` (the CLI and daemon in `dist/`, then the dashboard in `dist/dashboard/`), `pnpm test`, `pnpm typecheck`;
-  `pnpm dashboard:dev` for the dashboard with hot reload (Vite on 4090, `/api` proxied to the daemon).
+- `pnpm build` (the CLI and daemon in `dist/`, then the dashboard in `dist/dashboard/`; a running daemon of this
+  checkout's build is restarted on the new one), `pnpm test`, `pnpm typecheck`; `pnpm dashboard:dev` for the dashboard
+  with hot reload (Vite on 4090, `/api` proxied to the daemon).
 - `docs/` is the showcase page, published by GitHub Pages on [porlocal.lxtz.fr](https://porlocal.lxtz.fr);
   `pnpm screenshots` retakes its screenshots on a made-up machine (after `pnpm build`, needs Chrome or Edge).
 

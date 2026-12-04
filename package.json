@@ -12,6 +12,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && pnpm dashboard:build",
+    "postbuild": "node dist/cli.js daemon restart-if-stale",
     "dev": "tsc -p tsconfig.json --watch",
     "dashboard:build": "cd dashboard && vite build",
     "dashboard:dev": "cd dashboard && vite dev",

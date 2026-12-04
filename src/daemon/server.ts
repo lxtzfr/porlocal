@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Logger } from '../log.js'
-import { DAEMON_PORT } from '../paths.js'
+import { daemon } from '../daemonConfig.js'
+import { listDaemons } from '../my-stack/daemon/registry.mjs'
 import { listeningPorts } from '../ports.js'
 import { isAlive, killTree, processTable } from '../procs.js'
 import { normalize, refTarget, resolveWorkspace } from '../workspace.js'
@@ -18,8 +19,6 @@ import { cachedWorkspaces, checkouts } from './checkouts.js'
 import { projectGroups } from './projectGroups.js'
 import { runWt } from './wtActions.js'
 
-export const VERSION = '0.1.0'
-
 function readBody(req: IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
     let data = ''
@@ -35,18 +34,20 @@ function readBody(req: IncomingMessage): Promise<any> {
   })
 }
 
-export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: Logger, shutdown: () => void) {
+export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: Logger) {
   // One process table + port scan for both views: the table alone takes a PowerShell call on Windows.
   const machine = (): MachineResponse => {
     const table = processTable()
     const listening = listeningPorts()
-    const zombies = findZombies(sup.state, table, listening, [process.pid])
-    const ports = projectPorts(sup.state, table, listening, zombies)
+    // The local daemons announced in the registry (this one too): their processes and ports are theirs, not zombies.
+    const daemons = listDaemons().map(({ name, port, pid, url, version }) => ({ name, port, pid, url, version }))
+    const zombies = findZombies(sup.state, table, listening, [process.pid, ...daemons.map((d) => d.pid)])
+    const ports = projectPorts(sup.state, table, listening, zombies, daemons)
     const listeningSet = new Set([...listening.values()].flat())
     const list = checkouts({ state: sup.state, zombies, listening: listeningSet, workspace, worktrees, hostFor: names.nameOf, hostOf: names.envActive ? names.envHostOf : undefined })
     names.update(list.map((c) => workspace(c.path)))
     machineAt = Date.now()
-    return { zombies, ports, checkouts: list, groups: projectGroups(list, (path) => workspace(path).main) }
+    return { zombies, ports, checkouts: list, groups: projectGroups(list, (path) => workspace(path).main), daemons }
   }
   let machineAt = 0
   // The names follow the known checkouts even with no dashboard open (whose feed reads the machine every 5 s).
@@ -93,7 +94,7 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
     },
   }
   const routes: Record<string, (body: any, url: URL) => Promise<unknown> | unknown> = {
-    'GET /api/health': () => ({ ok: true, pid: process.pid, version: VERSION }),
+    'GET /api/health': daemon.healthBody,
     'GET /api/state': state,
     'POST /api/run': async (body: RunRequest) => withUrl(await sup.run(body)),
     'POST /api/stop': (body) => withUrl(sup.stop(body.id)),
@@ -137,11 +138,8 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
       return sup.run({ cwd: ws.path, service: body.service, callerPid: process.pid, ownerPid: null, env: {} }).then(withUrl)
     },
     'POST /api/checkout/wt': (body) => runWt(knownCheckout(body.path), body.command, log),
-    // Exits just after answering: the caller waits for this PID to be gone (stopDaemon).
-    'POST /api/shutdown': () => {
-      setTimeout(shutdown, 100)
-      return { ok: true, pid: process.pid }
-    },
+    // Exits just after answering (main's onStop, then exit): the caller waits for this PID to be gone.
+    'POST /api/shutdown': () => daemon.shutdown(),
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -187,6 +185,6 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
       res.writeHead(user ? 400 : 500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: (err as Error).message }))
     }
   })
-  server.listen(DAEMON_PORT, '127.0.0.1', () => log.info(`listening on http://127.0.0.1:${DAEMON_PORT} (PID ${process.pid})`))
+  server.listen(daemon.port(), '127.0.0.1')
   return server
 }

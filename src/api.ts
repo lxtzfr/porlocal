@@ -74,9 +74,13 @@ export interface Zombie {
   orphan: boolean
 }
 
-/** Who listens on a port: a process porlocal runs (its id), one of Outside porlocal (started by hand), any other app. */
+/**
+ * Who listens on a port: a process porlocal runs (its id), a local daemon of the registry, one of Outside porlocal
+ * (started by hand), any other app.
+ */
 export type PortHolder =
   | { kind: 'porlocal'; id: string; name: string; pid: number }
+  | { kind: 'daemon'; name: string; pid: number }
   | { kind: 'zombie'; pid: number; name: string; cmd: string; checkout: string }
   | { kind: 'other'; pid: number; name: string; cmd: string }
 
@@ -170,12 +174,22 @@ export interface ProjectGroup {
   paths: string[]
 }
 
+/** A local daemon announced in `<porlocal home>/daemons/` (this one too), alive. */
+export interface DaemonInfo {
+  name: string
+  port: number
+  pid: number
+  url: string
+  version: string
+}
+
 /** What the daemon reads of the machine (one process table + port scan): `/api/events` `machine`. */
 export interface MachineResponse {
   zombies: Zombie[]
   ports: ProjectPort[]
   checkouts: Checkout[]
   groups: ProjectGroup[]
+  daemons: DaemonInfo[]
 }
 
 /**
