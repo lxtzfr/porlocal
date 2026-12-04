@@ -326,8 +326,10 @@ async function main(): Promise<void> {
       return fail('device bind|unbind|ls')
     }
     case 'dashboard': {
-      console.log(DAEMON_URL)
-      return openUrl(DAEMON_URL)
+      // Its name while the proxy serves it (http://porlocal.localhost), else the daemon's own address.
+      const url = (await api<StateResponse>('/api/state')).names.dashboard ?? DAEMON_URL
+      console.log(url)
+      return openUrl(url)
     }
     default:
       fail(`unknown command "${command}"\n\n${USAGE}`)
