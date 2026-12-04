@@ -32,7 +32,7 @@ function New-Glyph($figures) {
 
 # A rounded square filled with a diagonal gradient, the glyph stroked in white on it. Drawn at 64 px: Windows scales
 # it to the tray size.
-function New-StateBitmap($glyph, [string]$from, [string]$to, [single]$stroke) {
+function New-StateBitmap($glyph, [string]$from, [string]$to, [single]$stroke, [string]$badge) {
   $size = 64
   $bitmap = New-Object System.Drawing.Bitmap $size, $size
   $g = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -54,6 +54,12 @@ function New-StateBitmap($glyph, [string]$from, [string]$to, [single]$stroke) {
   $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
   $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
   $g.DrawPath($pen, $glyph)
+  if ($badge) {
+    # A dot in the bottom-right corner, ringed in white so it reads on any state's colour (a dev instance's mark).
+    $g.ResetTransform()
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)), 34, 34, 30, 30)
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml($badge))), 38, 38, 22, 22)
+  }
   $g.Dispose()
   $bitmap
 }
@@ -71,7 +77,7 @@ function Limit([string]$text, [int]$max) { if ($text.Length -gt $max) { $text.Su
 function Set-Icon($message) {
   $glyph = New-Glyph $message.figures
   foreach ($state in $message.states.PSObject.Properties) {
-    $bitmap = New-StateBitmap $glyph $state.Value[0] $state.Value[1] ([single]$message.stroke)
+    $bitmap = New-StateBitmap $glyph $state.Value[0] $state.Value[1] ([single]$message.stroke) ([string]$message.badge)
     if ($Preview) { $bitmap.Save("$Preview-$($state.Name).png", [System.Drawing.Imaging.ImageFormat]::Png) }
     $script:icons[$state.Name] = [System.Drawing.Icon]::FromHandle($bitmap.GetHicon())
   }

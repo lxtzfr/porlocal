@@ -41,6 +41,7 @@ import { TRAY_HOST_PS1 } from './trayHost.mjs'
  * @property {Record<string, [string, string]>} [colors] gradient (from, to) per state, over the defaults (`idle` is
  *   the daemon's own colour: set it)
  * @property {number} [stroke] pen width in glyph units; default 2.2 (Tabler's 2, a little bolder at tray size)
+ * @property {string} [badge] a dot of this colour in the icon's corner, on every state: a dev instance's mark
  * @property {(id: string) => void} [onClick]
  * @property {(code: number | null) => void} [onExit] the host ended (closed by Windows Explorer restarting, a crash)
  * @property {(line: string) => void} [log] default: console.error
@@ -71,8 +72,8 @@ const cut = (/** @type {string} */ text, /** @type {number} */ max) => {
  * The host's `icon` message: every state's gradient and the glyph's figures.
  * @param {TrayOptions} options
  */
-export function iconMessage({ name, glyph, colors = {}, stroke = 2.2 }) {
-  return { type: 'icon', name: cut(name, TOOLTIP_MAX), states: { ...DEFAULT_COLORS, ...colors }, figures: glyph.flatMap(pathFigures), stroke }
+export function iconMessage({ name, glyph, colors = {}, stroke = 2.2, badge }) {
+  return { type: 'icon', name: cut(name, TOOLTIP_MAX), states: { ...DEFAULT_COLORS, ...colors }, figures: glyph.flatMap(pathFigures), stroke, badge: badge ?? '' }
 }
 
 /**

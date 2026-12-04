@@ -13,7 +13,10 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
 - `node dist/cli.js <command>` (`pnpm link --global`: the `porlocal` command). `porlocal --help` lists the commands.
 - Dev servers go through porlocal (`localDev.services` in `package.json`): `porlocal run dashboard` (Vite, needs the daemon),
   `porlocal run build-watch` (tsc --watch). The dashboard lists a checkout's declared services and starts them.
-- Try it without touching the real daemon: `PORLOCAL_HOME=<tmp dir> XDG_CACHE_HOME=<tmp dir> PORLOCAL_PORT=4790 PORLOCAL_PROXY_PORT=4791 node dist/cli.js ...` (names then `http://<name>:4791`; its log in `<tmp dir>/porlocal`), then
+- Try a change beside the real daemon: `node dist/cli.js daemon dev` from a worktree (a dev instance `porlocal@<branch>`,
+  `tsc --watch` alongside, restarted on every rebuild, own port and home under `~/.porlocal/dev/`; Ctrl+C or `daemon
+  stop` ends it). The proxy, hosts file and adb reverse stay with the installed daemon (`daemon.dev` in `main.ts`).
+  Local names in isolation: `PORLOCAL_HOME=<tmp dir> XDG_CACHE_HOME=<tmp dir> PORLOCAL_PORT=4790 PORLOCAL_PROXY_PORT=4791 PORLOCAL_DEV=0 node dist/cli.js ...` (names then `http://<name>:4791`), then
   `daemon stop` and stop what it launched.
 
 ## Layout
@@ -59,8 +62,8 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
 - The API stays local-only: Host header checked, POST JSON only (no cross-site form).
 - Live data is pushed, never polled by a client: a new view reads a `Feed` (`/api/events`) or its own SSE stream.
 - After each change under `src/` or `dashboard/`, Claude itself runs `pnpm build`: its `postbuild` restarts the running
-  daemon when it runs this checkout's build (what it launched keeps running), and every CLI command does the same. A
-  daemon running another checkout's build is left alone (`daemon status` says which); `node dist/cli.js daemon restart`
-  moves it here. A stale build hides the fix (a "fixed" bug that still happens is a stale daemon first). The tray is
+  daemon when it runs this checkout's build (what it launched keeps running), and every CLI command does the same. In
+  a worktree that daemon is its dev instance, never the installed one; the installed checkout's `node dist/cli.js
+  daemon restart` moves the installed daemon back to it. A stale build hides the fix (a "fixed" bug that still happens is a stale daemon first). The tray is
   the daemon's: restarting it restarts the tray.
 - Paths go through `normalize()` (realpath, `/`): git prints long paths, a cwd may be a Windows 8.3 short one.

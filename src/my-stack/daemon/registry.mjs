@@ -20,6 +20,8 @@ import { isAlive } from './proc.mjs'
  * @property {string} logFile
  * @property {string} health GET: the daemon's health (`DaemonHealth`)
  * @property {string} shutdown POST with a JSON body: stops it
+ * @property {string | null} [codeDir] where its code runs from
+ * @property {boolean} [dev] a dev instance (`<name>@<branch>`) beside the installed daemon
  */
 
 export const porlocalHome = () => process.env.PORLOCAL_HOME ?? join(homedir(), '.porlocal')
@@ -28,17 +30,27 @@ export const registryDir = () => join(porlocalHome(), 'daemons')
 export const registryFile = (name) => join(registryDir(), `${name}.json`)
 
 /**
+ * `name`'s entry when its process is alive, else null (none, unreadable, or left by a crash).
+ * @param {string} name
+ * @returns {DaemonEntry | null}
+ */
+export function readEntry(name) {
+  try {
+    const entry = /** @type {DaemonEntry} */ (JSON.parse(readFileSync(registryFile(name), 'utf-8')))
+    return isAlive(entry.pid) ? entry : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * The live entry of another `name` daemon than `pid` (a test instance next to the machine's), or null.
  * @param {string} name
  * @param {number} pid
  */
 function otherLive(name, pid) {
-  try {
-    const entry = /** @type {DaemonEntry} */ (JSON.parse(readFileSync(registryFile(name), 'utf-8')))
-    return entry.pid !== pid && isAlive(entry.pid) ? entry : null
-  } catch {
-    return null
-  }
+  const entry = readEntry(name)
+  return entry && entry.pid !== pid ? entry : null
 }
 
 /**
@@ -74,12 +86,9 @@ export function listDaemons() {
   if (!existsSync(registryDir())) return []
   /** @type {DaemonEntry[]} */
   const entries = []
-  for (const name of readdirSync(registryDir())) {
-    if (!name.endsWith('.json')) continue
-    try {
-      const entry = /** @type {DaemonEntry} */ (JSON.parse(readFileSync(join(registryDir(), name), 'utf-8')))
-      if (isAlive(entry.pid)) entries.push(entry)
-    } catch {}
+  for (const file of readdirSync(registryDir())) {
+    const entry = file.endsWith('.json') ? readEntry(file.slice(0, -'.json'.length)) : null
+    if (entry) entries.push(entry)
   }
   return entries
 }

@@ -87,6 +87,10 @@ Do not add a `porlocal` script to a project's `package.json`: the tool is option
 - `pnpm build` (the CLI and daemon in `dist/`, then the dashboard in `dist/dashboard/`; a running daemon of this
   checkout's build is restarted on the new one), `pnpm test`, `pnpm typecheck`; `pnpm dashboard:dev` for the dashboard
   with hot reload (Vite on 4090, `/api` proxied to the daemon).
+- `node dist/cli.js daemon dev` in a checkout other than the installed daemon's (or with `PORLOCAL_DEV=1`): a dev
+  instance `porlocal@<branch>` beside the installed one, with `tsc --watch` alongside and a restart on every rebuild;
+  its own port and state (`~/.porlocal/dev/<branch>`), no autostart; the proxy on :80, the hosts file and adb reverse
+  stay with the installed daemon. Every `daemon` command from that checkout acts on it.
 - `docs/` is the showcase page, published by GitHub Pages on [porlocal.lxtz.fr](https://porlocal.lxtz.fr);
   `pnpm screenshots` retakes its screenshots on a made-up machine (after `pnpm build`, needs Chrome or Edge).
 

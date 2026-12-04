@@ -5,7 +5,6 @@ import { daemon } from './daemonConfig.js'
 import { DAEMON_COMMANDS, runDaemonCommand } from './my-stack/daemon/command.mjs'
 import { DaemonError } from './my-stack/daemon/daemon.mjs'
 import { openUrl } from './my-stack/daemon/proc.mjs'
-import { DAEMON_URL } from './paths.js'
 import { installHelper } from './hosts/helper.js'
 import { registerProject } from '@lxtzfr/wt'
 import { readMsysParents } from './procs.js'
@@ -144,6 +143,7 @@ async function main(): Promise<void> {
   }
 
   if (command === 'hosts' && (sub === 'install' || sub === 'uninstall')) {
+    if (daemon.dev) fail(`the hosts helper belongs to the installed porlocal (${daemon.dev.installed ?? 'another checkout'}): run it there`)
     console.log(`porlocal: ${sub === 'install' ? 'installing' : 'removing'} the hosts helper: accept the Windows prompt (UAC)`)
     installHelper(sub === 'uninstall')
     console.log(sub === 'install' ? 'hosts helper installed: porlocal keeps the "# porlocal begin" block of the hosts file in step' : 'hosts helper and its hosts file block removed')
@@ -314,7 +314,7 @@ async function main(): Promise<void> {
     }
     case 'dashboard': {
       // Its name while the proxy serves it (http://porlocal.localhost), else the daemon's own address.
-      const url = (await api<StateResponse>('/api/state')).names.dashboard ?? DAEMON_URL
+      const url = (await api<StateResponse>('/api/state')).names.dashboard ?? daemon.url()
       console.log(url)
       return openUrl(url)
     }

@@ -1,4 +1,6 @@
-// The daemon: one per machine, started by the CLI on demand (detached), state in ~/.porlocal.
+// The daemon: one per machine, started by the CLI on demand (detached), state in ~/.porlocal. A dev instance (another
+// checkout, `porlocal daemon dev`) runs beside it with its own state; what only one may own stays with the installed
+// one: the proxy on :80 and the hosts file (local names), adb reverse.
 
 import type { StateResponse } from '../api.js'
 import { daemon } from '../daemonConfig.js'
@@ -13,8 +15,10 @@ import { startServer } from './server.js'
 import { Supervisor } from './supervisor.js'
 
 const log = createLogger('daemon')
+await daemon.prepare()
+if (daemon.dev) log.info(`dev instance: state in ${daemon.home}; local names (proxy, hosts file) and adb reverse stay with the installed porlocal`)
 const sup = new Supervisor(createLogger('supervisor'))
-const adb = new Adb(sup.state, (b) => sup.portOf(b.workspace, b.service), () => sup.save(), createLogger('adb'))
+const adb = new Adb(sup.state, (b) => sup.portOf(b.workspace, b.service), () => sup.save(), createLogger('adb'), !daemon.dev)
 sup.onPortChange = (workspace, service) => adb.refresh(workspace, service)
 seedProjects(sup.state)
 const names = new LocalNames(sup, createLogger('names'))
@@ -22,7 +26,7 @@ const names = new LocalNames(sup, createLogger('names'))
 const { server, followState } = startServer(sup, adb, names, log)
 server.on('listening', () => {
   // Only once this daemon owns its port: a second one exiting must not have touched port 80 or the env.
-  names.start()
+  if (!daemon.dev) names.start()
   // Announced in the registry, stopped by /api/shutdown, signals and the tray, uncaught errors logged; its tray icon.
   // Launched processes outlive the daemon on purpose (re-adopted on its next start): stopping it is not stopping them.
   daemon.ready({

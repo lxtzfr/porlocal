@@ -1,13 +1,13 @@
 import { daemon } from './daemonConfig.js'
 import { DaemonError } from './my-stack/daemon/daemon.mjs'
-import { DAEMON_URL } from './paths.js'
 
 /** One call to the daemon's API (GET, or POST with a JSON body); its `{ error }` thrown as a DaemonError. */
 export const api = <T = any>(path: string, body?: unknown): Promise<T> => daemon.request(path, body)
 
 /** Reads a server-sent event stream until the daemon closes it (it stops) or `onEvent` throws. */
 export async function streamEvents(path: string, onEvent: (event: string, data: any) => void): Promise<void> {
-  const res = await fetch(`${DAEMON_URL}${path}`)
+  await daemon.prepare()
+  const res = await fetch(`${daemon.url()}${path}`)
   if (!res.ok || !res.body) throw new DaemonError(((await res.json().catch(() => null)) as any)?.error ?? `HTTP ${res.status}`)
   const decoder = new TextDecoder()
   let buffer = ''

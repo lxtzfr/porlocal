@@ -18,9 +18,12 @@ export class Adb {
     private readonly hostPortOf: (b: Binding) => number | undefined,
     private readonly save: () => void,
     private readonly log: Logger,
+    // Off in a dev instance: the installed porlocal owns the devices' reverse rules (no device seen, none applied).
+    track = true,
   ) {
     this.log.info(`adb: ${this.adb}`)
-    this.track()
+    if (track) this.track()
+    else this.available = false
   }
 
   private run(args: string[]): { ok: boolean; out: string } {

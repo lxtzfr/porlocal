@@ -1,16 +1,18 @@
 // FILE GENERATED - DO NOT EDIT: copied from my-stack (daemon) by `my-stack update`; edit it in the my-stack repo.
-import { DaemonError } from './daemon.mjs'
+import { DaemonError, defineDaemon } from './daemon.mjs'
+import { envName } from './dev.mjs'
+import { runDev } from './devRun.mjs'
 
 /** @typedef {import('./daemon.mjs').Daemon} Daemon */
 /** @typedef {import('./daemon.mjs').DaemonHealth} DaemonHealth */
 
-export const DAEMON_COMMANDS = 'start | stop | restart | status | restart-if-stale | autostart [on|off] | log'
+export const DAEMON_COMMANDS = 'start | stop | restart | status | restart-if-stale | autostart [on|off] | log | dev'
 
 /** Every daemon CLI's exit codes: `status` of a stopped daemon is `notRunning` (as LSB init scripts). */
 export const EXIT = { ok: 0, error: 1, usage: 2, notRunning: 3 }
 
 // What only acts on the daemon itself: no stale check first (it restarts, or stops, anyway).
-const NO_STALE_CHECK = ['stop', 'restart', 'restart-if-stale']
+const NO_STALE_CHECK = ['stop', 'restart', 'restart-if-stale', 'dev']
 
 /**
  * @typedef {object} DaemonCommand
@@ -29,8 +31,10 @@ const NO_STALE_CHECK = ['stop', 'restart', 'restart-if-stale']
 
 /**
  * A CLI's `<name> daemon <command>`, the same verbs, output and exit codes for every daemon. Any command but `stop`,
- * `restart` and `run` first restarts a daemon running stale code (`restartIfStale`), saying so. Errors are printed
- * (a DaemonError's message, any other's stack): returns the exit code (`EXIT`), never throws.
+ * `restart`, `dev` and `run` first restarts a daemon running stale code (`restartIfStale`), saying so. From another
+ * checkout than the installed daemon's (or with `<NAME>_DEV=1`) they act on its dev instance; `dev` runs that one in
+ * the foreground, restarted on every change. Errors are printed (a DaemonError's message, any other's stack):
+ * returns the exit code (`EXIT`), never throws.
  * @param {Daemon} daemon
  * @param {readonly string[]} args `[]` (status), `['status']`, `['autostart', 'on']`
  * @param {CommandOptions} [options]
@@ -41,6 +45,7 @@ export async function runDaemonCommand(daemon, args, options = {}) {
   const own = options.commands ?? {}
   const what = `${daemon.name} daemon`
   if (command === 'run' && options.run) {
+    await daemon.prepare()
     await options.run()
     return EXIT.ok
   }
@@ -51,6 +56,13 @@ export async function runDaemonCommand(daemon, args, options = {}) {
     return EXIT.usage
   }
   try {
+    const gone = daemon.goneInstalled()
+    if (gone) notice(gone)
+    if (command === 'dev') {
+      // From the installed checkout too: the dev instance of its code, beside the installed daemon.
+      process.env[envName(daemon.config.name, 'DEV')] = '1'
+      return await runDev(daemon.dev ? daemon : defineDaemon(daemon.config), { notice })
+    }
     const restarted = NO_STALE_CHECK.includes(command) ? null : await daemon.restartIfStale()
     if (restarted) notice(restarted)
     const ownCommand = own[command]
@@ -70,6 +82,7 @@ export async function runDaemonCommand(daemon, args, options = {}) {
  */
 async function builtIn(daemon, command, arg, { print, notice, what, status: moreStatus }) {
   const autostartLine = () => {
+    if (daemon.dev) return `dev instance of ${daemon.dev.of} (installed: ${daemon.dev.installed ?? 'unknown'}), no autostart, log ${daemon.logFile}`
     const on = daemon.autostart.enabled()
     return `autostart ${on ? 'on' : 'off'}${on && !daemon.autostart.current() ? ' (outdated: `autostart on` rewrites it)' : ''}, log ${daemon.logFile}`
   }

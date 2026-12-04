@@ -6,7 +6,8 @@ import type { LocalNamesStatus } from '../api.js'
 import { cachedHostOf, DAEMON_HOST, targetOf, withProxyPort, type HostOf } from '../hostNames.js'
 import { helperState, readBlockNames, requestNames, type HelperState } from '../hosts/helper.js'
 import type { Logger } from '../log.js'
-import { DAEMON_PORT, PROXY_PORT } from '../paths.js'
+import { daemon } from '../daemonConfig.js'
+import { PROXY_PORT } from '../paths.js'
 import { serviceUrl } from '../urls.js'
 import type { Workspace } from '../workspace.js'
 import { Proxy, type ProxyRoutes, type Route } from './proxy.js'
@@ -86,7 +87,7 @@ export class LocalNames implements ProxyRoutes {
   }
 
   lookup(host: string): Route | undefined {
-    if (host === DAEMON_HOST) return { host, label: 'porlocal dashboard', port: DAEMON_PORT, upstreamHost: `127.0.0.1:${DAEMON_PORT}` }
+    if (host === DAEMON_HOST) return { host, label: 'porlocal dashboard', port: daemon.port(), upstreamHost: `127.0.0.1:${daemon.port()}` }
     const named = this.byHost.get(host)
     if (!named) return undefined
     return { host, label: named.label, port: this.sup.runningPort(named.workspace, named.service), hint: `Start it from the dashboard, or \`porlocal run ${named.service}\` in ${named.workspace}.` }

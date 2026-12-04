@@ -26,7 +26,10 @@ import { startTray } from './tray.mjs'
  * @property {string} [defaultId] default: `daemon:open` when it serves a page
  */
 
-export const BASE_IDS = { open: 'daemon:open', log: 'daemon:log', restart: 'daemon:restart', stop: 'daemon:stop' }
+/** A dev instance's icon carries a dot of this colour (bright on every state's gradient). */
+export const DEV_BADGE = '#fcc419'
+
+export const BASE_IDS ={ open: 'daemon:open', log: 'daemon:log', restart: 'daemon:restart', stop: 'daemon:stop' }
 
 /**
  * The full tray view for the daemon's own `view`: the kit's base menu around its items.
@@ -61,6 +64,7 @@ export function daemonTrayView({ name, page }, { state, status, tooltip, items =
  * @param {string} daemon.name
  * @param {() => string} daemon.url
  * @param {string} daemon.logFile
+ * @param {boolean} [daemon.dev] a dev instance: its icon is marked (`DEV_BADGE`)
  * @param {(line: string) => void} daemon.log
  * @param {() => void} daemon.restart
  * @param {() => void} daemon.stop
@@ -99,6 +103,7 @@ export function createDaemonTray(daemon) {
       glyph: options.glyph,
       colors: options.colors,
       stroke: options.stroke,
+      badge: daemon.dev ? DEV_BADGE : undefined,
       onClick: (id) => void click(id),
       // Closed from outside (Explorer restarting, a crash): a new icon, unless it keeps dying.
       onExit: () => {

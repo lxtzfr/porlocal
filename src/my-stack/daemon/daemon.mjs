@@ -2,11 +2,12 @@
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { autostartCurrent, autostartEnabled, autostartEntry, disableAutostart, enableAutostart } from './autostart.mjs'
 import { buildIdOf } from './buildId.mjs'
 import { createDaemonTray } from './daemonTray.mjs'
+import { devInstance, envName, installedCode, resolveDevPort, samePath, writeInstalled } from './dev.mjs'
 import { isAlive, spawnDaemon, spawnHidden } from './proc.mjs'
 import { announce, porlocalHome, registryFile, withdraw } from './registry.mjs'
 
@@ -22,7 +23,9 @@ import { announce, porlocalHome, registryFile, withdraw } from './registry.mjs'
  * @property {RunCommand} run the daemon process in the foreground (your CLI's `daemon run`): what `start` spawns detached
  * @property {RunCommand} [start] starts it detached and returns (your CLI's `daemon start`): what Windows runs at
  *   login; without one, `run` with its output appended to the log
- * @property {string} [home] what this daemon serves (a folder): a daemon serving another one is stale
+ * @property {string | ((dev: import('./dev.mjs').DevInstance | null) => string)} [home] what this daemon serves (a
+ *   folder): a daemon serving another one is stale; a function of its dev instance when a dev one keeps its own
+ *   (`(dev) => dev ? dev.dir(base) : base`)
  * @property {string[]} [buildFiles] files or folders whose change means a new build (`dist`); default: the version
  * @property {string} [codeDir] where the daemon's code runs from (a checkout, an install): a daemon running another
  *   one's code is left alone by `restartIfStale`; default: the folder of `run`'s first argument when absolute
@@ -34,6 +37,8 @@ import { announce, porlocalHome, registryFile, withdraw } from './registry.mjs'
  * @property {number} [healthTimeoutMs] how long a health check waits for an answer; default 3000. A daemon that
  *   accepts the connection but answers later is busy, not down
  * @property {string[]} [allowedHosts] `Host` headers accepted besides `127.0.0.1:<port>` and `localhost:<port>`
+ * @property {RunCommand} [devBuild] a watcher rebuilding `buildFiles` (`tsc --watch`): `daemon dev` runs it beside the
+ *   dev instance; without one, `daemon dev` restarts it on a change of the sources `buildFiles` lists
  */
 
 /**
@@ -47,6 +52,7 @@ import { announce, porlocalHome, registryFile, withdraw } from './registry.mjs'
  * @property {number} port
  * @property {string | null} startedAt ISO date
  * @property {string | null} [codeDir] where its code runs from
+ * @property {boolean} [dev] a dev instance (`<name>@<branch>`) beside the installed daemon
  */
 
 /**
@@ -79,6 +85,8 @@ export const cacheDir = (name) => join(process.env.XDG_CACHE_HOME || join(homedi
 
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const RESTARTER = fileURLToPath(new URL('./restart.mjs', import.meta.url))
+/** The exit code a dev instance under `daemon dev` asks its supervisor to start it again with (its tray's Restart). */
+export const RESTART_EXIT = 75
 
 /**
  * One local daemon: the CLI side (health, start, stop, restartIfStale, autostart) and the daemon side (ready,
@@ -86,23 +94,56 @@ const RESTARTER = fileURLToPath(new URL('./restart.mjs', import.meta.url))
  * @param {DaemonConfig} config
  */
 export function defineDaemon(config) {
-  const { name, version } = config
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error(`daemon name "${name}": lowercase letters, digits and dashes only`)
+  const { version } = config
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(config.name)) throw new Error(`daemon name "${config.name}": lowercase letters, digits and dashes only`)
+  const firstArg = config.run.args[0]
+  const codeDir = config.codeDir ?? (firstArg && isAbsolute(firstArg) ? dirname(firstArg) : null)
+  const baseLogDir = config.logDir ?? cacheDir(config.name)
+  const installedRecord = join(baseLogDir, 'installed.json')
+  // Another checkout's code (or <NAME>_DEV=1): a dev instance beside the installed daemon, everything of its own.
+  const dev = devInstance({ name: config.name, codeDir, recordFile: installedRecord })
+  const name = dev?.name ?? config.name
+  const supervisor = dev ? Number(process.env[envName(config.name, 'DEV_SUPERVISOR')]) || null : null
   const stamp = config.logTimestamp === false ? () => '' : () => `${new Date().toISOString()} `
   const log = config.log ?? ((/** @type {string} */ line) => console.log(`${stamp()}[${name} daemon] ${line}`))
   const timeoutMs = config.timeoutMs ?? 5000
   const healthTimeoutMs = config.healthTimeoutMs ?? 3000
-  const firstArg = config.run.args[0]
-  const codeDir = config.codeDir ?? (firstArg && isAbsolute(firstArg) ? dirname(firstArg) : null)
-  const port = () => (typeof config.port === 'function' ? config.port() : config.port)
+  const logDir = dev ? dev.dir(baseLogDir) : baseLogDir
+  const logFile = join(logDir, 'daemon.log')
+  /** @type {number | null} */
+  let devPort = dev ? Number(process.env[envName(config.name, 'DEV_PORT')]) || null : null
+  const port = () => {
+    if (!dev) return typeof config.port === 'function' ? config.port() : config.port
+    if (devPort === null) throw new DaemonError(`${name}: no port chosen yet (\`await daemon.prepare()\` first)`)
+    return devPort
+  }
   const url = () => `http://127.0.0.1:${port()}`
-  const logFile = join(config.logDir ?? cacheDir(name), 'daemon.log')
-  const home = config.home ?? null
+  const home = (typeof config.home === 'function' ? config.home(dev) : config.home) ?? null
   const buildId = () => (config.buildFiles?.length ? buildIdOf(config.buildFiles) : version)
   /** @type {import('./autostart.mjs').AutostartSpec} */
   const autostartSpec = { name, run: config.run, start: config.start, logFile, label: config.autostartLabel }
 
   // ---- CLI side --------------------------------------------------------------------------------------------------
+
+  /**
+   * Chooses a dev instance's port, once (the installed daemon's comes from its config): every call reaching the
+   * daemon does it first; a project reading `port()` itself before any of them awaits it. Resolves the port.
+   */
+  async function prepare() {
+    // What it spawns (`start`, the tray's Restart) is the same dev instance, whatever made this one dev.
+    if (dev) process.env[envName(config.name, 'DEV')] = '1'
+    if (!dev || devPort !== null) return port()
+    const ours = async (/** @type {number} */ p) => {
+      try {
+        const res = await fetch(`http://127.0.0.1:${p}/api/health`, { signal: AbortSignal.timeout(healthTimeoutMs) })
+        return (await res.json())?.name === name
+      } catch (error) {
+        return /** @type {Error} */ (error).name === 'TimeoutError'
+      }
+    }
+    devPort = (await resolveDevPort({ dev, stateFile: join(logDir, 'instance.json'), codeDir, ours })).port
+    return devPort
+  }
 
   /**
    * What answers on the port. A timeout is `busy`, never `down`: a daemon blocked for a few seconds (a long scan)
@@ -111,6 +152,7 @@ export function defineDaemon(config) {
    * @returns {Promise<Probe>}
    */
   async function probe(retry = true) {
+    await prepare()
     try {
       const res = await fetch(`${url()}/api/health`, { signal: AbortSignal.timeout(healthTimeoutMs) })
       const body = res.ok ? await res.json().catch(() => null) : null
@@ -144,9 +186,6 @@ export function defineDaemon(config) {
       ? `the ${name} daemon on port ${port()} is busy (no health answer for ${timeoutMs / 1000} s): see ${logFile}`
       : `port ${port()} is taken by a program that is not a daemon`)
   }
-
-  const samePath = (/** @type {string} */ a, /** @type {string} */ b) =>
-    process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b)
 
   /**
    * Where the running daemon's code runs from when it is another checkout's or install's than this code's, else
@@ -260,6 +299,7 @@ export function defineDaemon(config) {
    * @returns {Promise<any>}
    */
   async function request(path, body, { timeoutMs: limit } = {}) {
+    await prepare()
     const init = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
     const res = await fetch(`${url()}${path}`, { ...init, signal: limit ? AbortSignal.timeout(limit) : undefined })
     const data = await res.json().catch(() => null)
@@ -268,19 +308,23 @@ export function defineDaemon(config) {
   }
 
   /** @typedef {import('./autostart.mjs').AutostartOptions} AutostartOptions */
+  const noDevAutostart = () => {
+    throw new DaemonError(`${name} is a dev instance: it never starts at login (the installed ${config.name} does)`)
+  }
+  // A dev instance has no login item: the installed daemon's is never read nor written from it.
   const autostart = {
-    enabled: (/** @type {AutostartOptions} */ options = {}) => autostartEnabled(autostartSpec, options),
+    enabled: (/** @type {AutostartOptions} */ options = {}) => !dev && autostartEnabled(autostartSpec, options),
     /** Whether the login item holds what `enable` writes now (false: an older format or command, or none). */
-    current: (/** @type {AutostartOptions} */ options = {}) => autostartCurrent(autostartSpec, options),
-    enable: (/** @type {AutostartOptions} */ options = {}) => enableAutostart(autostartSpec, options),
-    disable: (/** @type {AutostartOptions} */ options = {}) => disableAutostart(autostartSpec, options),
+    current: (/** @type {AutostartOptions} */ options = {}) => !dev && autostartCurrent(autostartSpec, options),
+    enable: (/** @type {AutostartOptions} */ options = {}) => (dev ? noDevAutostart() : enableAutostart(autostartSpec, options)),
+    disable: (/** @type {AutostartOptions} */ options = {}) => (dev ? noDevAutostart() : disableAutostart(autostartSpec, options)),
     /** The login item's file and content, written nowhere (tests). */
     entry: (/** @type {AutostartOptions} */ options = {}) => autostartEntry(autostartSpec, options),
   }
 
   // ---- daemon side -----------------------------------------------------------------------------------------------
 
-  /** @type {{ startedAt: string, buildId: string, stop: (reason: string) => Promise<void> } | null} */
+  /** @type {{ startedAt: string, buildId: string, stop: (reason: string, code?: number) => Promise<void> } | null} */
   let self = null
 
   /**
@@ -289,6 +333,8 @@ export function defineDaemon(config) {
    */
   function restartSelf() {
     log('restarting')
+    // Under `daemon dev`: its supervisor starts it again, keeping its output in the terminal.
+    if (supervisor) return void self?.stop('restart', RESTART_EXIT)
     spawnHidden(process.execPath, [RESTARTER, String(process.pid), JSON.stringify({ run: config.run, logFile })], {
       detached: true,
       stdio: 'ignore',
@@ -296,7 +342,7 @@ export function defineDaemon(config) {
     void self?.stop('restart')
   }
 
-  const tray = createDaemonTray({ name, url, logFile, log, restart: restartSelf, stop: () => void shutdown() })
+  const tray = createDaemonTray({ name, url, logFile, log, dev: !!dev, restart: restartSelf, stop: () => void shutdown() })
 
   /** This process's health (`/api/health`). */
   const healthBody = () =>
@@ -309,6 +355,7 @@ export function defineDaemon(config) {
       port: port(),
       startedAt: self?.startedAt ?? null,
       codeDir,
+      dev: !!dev,
     })
 
   /**
@@ -321,7 +368,7 @@ export function defineDaemon(config) {
     if (self) return self.stop
     /** @type {Promise<void> | null} */
     let stopping = null
-    const stopSelf = (/** @type {string} */ reason) =>
+    const stopSelf = (/** @type {string} */ reason, code = 0) =>
       (stopping ??= (async () => {
         log(`stopping (${reason})`)
         try {
@@ -331,7 +378,7 @@ export function defineDaemon(config) {
         }
         tray.stop()
         withdraw(name, process.pid)
-        process.exit(0)
+        process.exit(code)
       })())
     self = { startedAt: new Date().toISOString(), buildId: buildId(), stop: stopSelf }
     const file = announce({
@@ -345,6 +392,11 @@ export function defineDaemon(config) {
     })
     log(`${version} (build ${self.buildId}) on ${url()}, PID ${process.pid}${home ? `, home ${home}` : ''}${file ? `, announced in ${file}` : ''}`)
     if (!file && existsSync(porlocalHome())) log(`not announced: another ${name} daemon holds ${registryFile(name)}`)
+    if (dev) log(`dev instance of ${config.name} (installed: ${dev.installed ?? 'unknown'})${supervisor ? `, under \`daemon dev\` (PID ${supervisor})` : ''}`)
+    // The installed daemon is the last non-dev one that ran: another checkout's code tells itself a dev instance by it.
+    else if (codeDir) writeInstalled(installedRecord, codeDir)
+    // Its `daemon dev` killed (a terminal closed): never left running on its own.
+    if (supervisor) setInterval(() => isAlive(supervisor) || void stopSelf('daemon dev ended'), 2000).unref()
     for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGBREAK'])) process.on(signal, () => void stopSelf(signal))
     process.on('exit', () => withdraw(name, process.pid))
     process.on('uncaughtException', (error) => log(`uncaught: ${error.stack ?? error.message}`))
@@ -399,7 +451,8 @@ export function defineDaemon(config) {
    * @param {ListenOptions} [options]
    * @returns {Promise<import('node:http').Server>}
    */
-  function listen({ handler, onStop, tray: trayOptions } = {}) {
+  async function listen({ handler, onStop, tray: trayOptions } = {}) {
+    await prepare()
     const server = createServer((req, res) => {
       if (handle(req, res)) return
       if (handler) return handler(req, res)
@@ -434,9 +487,25 @@ export function defineDaemon(config) {
     })
   }
 
+  /**
+   * What to do when the installed daemon's code folder no longer exists (a worktree removed after a trial `restart`
+   * there), else null.
+   */
+  function goneInstalled() {
+    const { gone } = installedCode(config.name, installedRecord)
+    return gone
+      ? `the installed ${config.name} daemon runs from ${gone}, which no longer exists: \`daemon restart\` from the checkout to install moves it back (${envName(config.name, 'DEV')}=0 when that checkout reads as a dev one)`
+      : null
+  }
+
   return {
     name,
     version,
+    config,
+    dev,
+    home,
+    prepare,
+    goneInstalled,
     logFile,
     port,
     url,
