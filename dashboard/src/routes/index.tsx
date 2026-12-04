@@ -1,25 +1,12 @@
-import { Alert, Group, Loader, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Group, Loader, Paper, Stack, Text } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
 import { Cmd, Empty } from '../components/cells'
 import { DevicesPanel } from '../components/DevicesPanel'
-import { IdleCard, ProjectCard } from '../components/ProjectCard'
+import { ProjectCard } from '../components/ProjectCard'
 import { useProjects } from '../projects'
 
 export const Route = createFileRoute('/')({ component: Home })
-
-function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
-  return (
-    <Stack gap="xs">
-      <Group gap={6}>
-        <Text size="xs" fw={700} tt="uppercase" c="dimmed" style={{ letterSpacing: '0.05em' }}>{title}</Text>
-        <Text size="xs" c="dimmed">{count}</Text>
-      </Group>
-      {children}
-    </Stack>
-  )
-}
 
 export function Waiting() {
   return (
@@ -30,12 +17,12 @@ export function Waiting() {
   )
 }
 
-/** One card per project: what runs (its ports one click away) and what is wrong; the details are in its page. */
+/** One card per project: what runs (its ports one click away); the details are in its page. */
 function Home() {
   const { state, machine, projects } = useProjects()
   if (!state.data) return <Waiting />
-  const active = projects.filter((p) => p.running || p.issues.length)
-  const idle = projects.filter((p) => !p.running && !p.issues.length)
+  // Active first (the projects come sorted so); one with nothing declared for porlocal and nothing running is left out.
+  const shown = projects.filter((p) => p.running || p.total > 0)
   return (
     <Stack gap="xl">
       {machine.isError && (
@@ -43,19 +30,10 @@ function Home() {
           Machine view unavailable: {machine.error.message}
         </Alert>
       )}
-      {active.length > 0 && (
-        <Section title="Active" count={active.length}>
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
-            {active.map((p) => <ProjectCard key={p.slug} p={p} />)}
-          </SimpleGrid>
-        </Section>
-      )}
-      {idle.length > 0 && (
-        <Section title="Idle" count={idle.length}>
-          <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="sm">
-            {idle.map((p) => <IdleCard key={p.slug} p={p} />)}
-          </SimpleGrid>
-        </Section>
+      {shown.length > 0 && (
+        <Stack gap="md">
+          {shown.map((p) => <ProjectCard key={p.slug} p={p} />)}
+        </Stack>
       )}
       {!projects.length && (
         <Paper withBorder>

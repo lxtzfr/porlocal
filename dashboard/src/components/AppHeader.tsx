@@ -1,9 +1,7 @@
-import { ActionIcon, Container, Group, Popover, Stack, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
-import { IconAnchor, IconChevronRight, IconMoon, IconSun } from '@tabler/icons-react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { ActionIcon, Container, Group, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { IconAnchor, IconMoon, IconSun } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import type { LocalNamesStatus } from '../../../src/api'
-import { targetKey } from '../highlight'
 import { useProjects } from '../projects'
 import { Dot } from './cells'
 
@@ -16,43 +14,6 @@ function ThemeToggle() {
         {scheme === 'dark' ? <IconSun size={18} stroke={1.6} /> : <IconMoon size={18} stroke={1.6} />}
       </ActionIcon>
     </Tooltip>
-  )
-}
-
-/** Every issue of the machine, each a link to its line in its project's page. */
-function Issues() {
-  const { projects } = useProjects()
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-  const all = projects.flatMap((p) => p.issues.map((i) => ({ p, i })))
-  if (!all.length) return null
-  return (
-    <Popover opened={open} onChange={setOpen} position="bottom-end" width={420} shadow="md">
-      <Popover.Target>
-        <UnstyledButton onClick={() => setOpen((o) => !o)}>
-          <Group gap={6} wrap="nowrap">
-            <Dot color="red" />
-            <Text size="sm" c="red" fw={600}>{all.length} to look at</Text>
-          </Group>
-        </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown p={0}>
-        <Stack gap={0}>
-          {all.map(({ p, i }) => (
-            <UnstyledButton key={i.key} className="attention-line" onClick={() => {
-              setOpen(false)
-              navigate({ to: '/p/$slug', params: { slug: p.slug }, search: { focus: targetKey(i.target) } })
-            }}>
-              <Text size="sm" truncate>{i.text}</Text>
-              <Group gap={4} wrap="nowrap">
-                <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{p.name}</Text>
-                <IconChevronRight size={14} stroke={1.6} color="var(--mantine-color-dimmed)" />
-              </Group>
-            </UnstyledButton>
-          ))}
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
   )
 }
 
@@ -78,13 +39,13 @@ function Names({ names }: { names: LocalNamesStatus }) {
   )
 }
 
-/** Logo (home), then the machine in a few words: running, issues, names, connection. */
+/** Logo (home), then the machine in a few words: running, names, connection. */
 export function AppHeader({ live }: { live: boolean }) {
   const { state } = useProjects()
   const s = state.data
   const running = s?.processes.filter((p) => p.status === 'ready' || p.status === 'starting').length ?? 0
   return (
-    <Container size="lg" h="100%">
+    <Container size="md" h="100%">
       <Group h="100%" justify="space-between" wrap="nowrap">
         <UnstyledButton component={Link} to="/">
           <Group gap={8} wrap="nowrap">
@@ -99,7 +60,6 @@ export function AppHeader({ live }: { live: boolean }) {
               <Text size="sm">{running} running</Text>
             </Group>
           )}
-          <Issues />
           {s?.names && <Names names={s.names} />}
           <Tooltip label={live ? `Connected · last change ${new Date(state.dataUpdatedAt).toLocaleTimeString()}` : 'Reconnecting to the daemon…'}>
             <Group gap={6} wrap="nowrap">
