@@ -1,5 +1,5 @@
-// The daemon as both sides see it: the CLI (start, stop, restart when stale, autostart) and the daemon's main
-// (health, shutdown, ready), from one config of the shared daemon module.
+// The daemon as both sides see it: the CLI (its `daemon <verb>`, start, restart when stale, its API) and the daemon's
+// main (health, shutdown, ready, tray), from one config of the shared daemon module. Its log: ~/.cache/porlocal.
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,9 +17,8 @@ export const daemon = defineDaemon({
   name: 'porlocal',
   version: VERSION,
   port: DAEMON_PORT,
-  logDir: HOME,
   run: { args: [join(DIST, 'daemon', 'main.js')] },
-  // At login: `daemon start` (the daemon then starts the tray).
+  // At login: `daemon start` (the daemon starts its tray).
   start: { args: [join(DIST, 'cli.js'), 'daemon', 'start'] },
   home: HOME,
   buildFiles: [DIST],

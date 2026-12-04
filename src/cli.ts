@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { api, ApiError, daemonUp, ensureDaemon, ensureTray, stopTray, streamEvents, trayPid } from './client.js'
+import { api, ensureDaemon, streamEvents } from './client.js'
 import { basename } from 'node:path'
 import { daemon } from './daemonConfig.js'
 import { DAEMON_COMMANDS, runDaemonCommand } from './my-stack/daemon/command.mjs'
+import { DaemonError } from './my-stack/daemon/daemon.mjs'
 import { openUrl } from './my-stack/daemon/proc.mjs'
-import { traySupported } from './my-stack/daemon/tray.mjs'
-import { DAEMON_URL, TRAY_LOG } from './paths.js'
+import { DAEMON_URL } from './paths.js'
 import { installHelper } from './hosts/helper.js'
 import { registerProject } from '@lxtzfr/wt'
 import { readMsysParents } from './procs.js'
@@ -28,8 +28,9 @@ const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports
   porlocal lease <service> [--new-port] | release <service>
   porlocal device bind <service|repo/service> --port <device port> [--device <serial>]
   porlocal device unbind --port <device port> [--device <serial>] | device ls
-  porlocal dashboard | daemon ${DAEMON_COMMANDS}   autostart: daemon + tray at login
-  porlocal tray [status|stop]          notification-area icon: daemon status, dashboard, services (Windows)
+  porlocal dashboard
+  porlocal daemon ${DAEMON_COMMANDS}
+                                       the daemon and its tray icon (Windows): stopping it leaves what it launched running
   porlocal hosts [install|uninstall]   local names (http://web-2.veezbot.localhost, no port): status, or install the
                                        helper writing them in the hosts file (one UAC prompt) so Node and .NET resolve them
 
@@ -136,33 +137,17 @@ async function main(): Promise<void> {
   const [command, sub] = args._
   if (!command || args.flags.help || args.flags.h) return console.log(USAGE)
 
+  // The daemon module's verbs, output and exit codes, as every local daemon.
   if (command === 'daemon') {
-    const rest = sub ? args._.slice(1) : ['start']
-    if (rest[0] === 'start') {
-      const h = await ensureDaemon()
-      return console.log(`porlocal daemon ${h.started ? 'started' : 'running'} on ${DAEMON_URL} (PID ${h.pid})`)
-    }
-    const wasUp = rest[0] === 'stop' && (await daemonUp())
-    process.exitCode = await runDaemonCommand(daemon, rest).catch((err) => fail((err as Error).message))
-    if (wasUp) console.log('what it launched keeps running')
+    process.exitCode = await runDaemonCommand(daemon, args._.slice(1))
     return
-  }
-
-  // The tray needs no daemon: it shows it down and starts it from its menu.
-  if (command === 'tray') {
-    const pid = trayPid()
-    if (sub === 'status') return console.log(pid ? `running (PID ${pid}, log: ${TRAY_LOG})` : 'not running')
-    if (sub === 'stop') return console.log(stopTray() ? 'stopped' : 'not running')
-    if (sub) fail('tray [status|stop]')
-    if (!traySupported()) fail(`the tray icon is Windows-only for now (no ${process.platform} host yet)`)
-    return console.log(`tray running (PID ${await ensureTray()})`)
   }
 
   if (command === 'hosts' && (sub === 'install' || sub === 'uninstall')) {
     console.log(`porlocal: ${sub === 'install' ? 'installing' : 'removing'} the hosts helper: accept the Windows prompt (UAC)`)
     installHelper(sub === 'uninstall')
     console.log(sub === 'install' ? 'hosts helper installed: porlocal keeps the "# porlocal begin" block of the hosts file in step' : 'hosts helper and its hosts file block removed')
-    if (await daemonUp()) console.log(describeNames(await api<LocalNamesStatus>('/api/names/recheck', {})))
+    if (await daemon.running()) console.log(describeNames(await api<LocalNamesStatus>('/api/names/recheck', {})))
     return
   }
 
@@ -338,4 +323,4 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => fail(err instanceof ApiError ? err.message : (err as Error).stack ?? String(err)))
+main().catch((err) => fail(err instanceof DaemonError ? err.message : (err as Error).stack ?? String(err)))

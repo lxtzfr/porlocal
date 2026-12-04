@@ -28,11 +28,26 @@ export const registryDir = () => join(porlocalHome(), 'daemons')
 export const registryFile = (name) => join(registryDir(), `${name}.json`)
 
 /**
- * Writes `entry` to the registry; returns its file, or null without porlocal.
+ * The live entry of another `name` daemon than `pid` (a test instance next to the machine's), or null.
+ * @param {string} name
+ * @param {number} pid
+ */
+function otherLive(name, pid) {
+  try {
+    const entry = /** @type {DaemonEntry} */ (JSON.parse(readFileSync(registryFile(name), 'utf-8')))
+    return entry.pid !== pid && isAlive(entry.pid) ? entry : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Writes `entry` to the registry; returns its file, or null without porlocal, or when another live daemon of this
+ * name holds the entry (a second instance on its own port never takes the machine's over).
  * @param {DaemonEntry} entry
  */
 export function announce(entry) {
-  if (!existsSync(porlocalHome())) return null
+  if (!existsSync(porlocalHome()) || otherLive(entry.name, entry.pid)) return null
   const file = registryFile(entry.name)
   mkdirSync(registryDir(), { recursive: true })
   // Written then renamed: porlocal may read the folder at any moment, never a half-written file.

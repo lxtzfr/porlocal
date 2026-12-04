@@ -1,9 +1,11 @@
 // The daemon: one per machine, started by the CLI on demand (detached), state in ~/.porlocal.
 
-import { ensureTray } from '../client.js'
+import type { StateResponse } from '../api.js'
 import { daemon } from '../daemonConfig.js'
 import { createLogger } from '../log.js'
+import { openUrl } from '../my-stack/daemon/proc.mjs'
 import { traySupported } from '../my-stack/daemon/tray.mjs'
+import { ANCHOR, COLORS, serviceUrlOf, trayView } from '../tray/view.js'
 import { Adb } from './adb.js'
 import { LocalNames } from './localNames.js'
 import { seedProjects } from './projects.js'
@@ -17,13 +19,12 @@ sup.onPortChange = (workspace, service) => adb.refresh(workspace, service)
 seedProjects(sup.state)
 const names = new LocalNames(sup, createLogger('names'))
 
-const server = startServer(sup, adb, names, log)
-// Whoever starts the daemon (CLI, tray menu, login) gets the tray too; it is a no-op when one already runs.
+const { server, followState } = startServer(sup, adb, names, log)
 server.on('listening', () => {
   // Only once this daemon owns its port: a second one exiting must not have touched port 80 or the env.
   names.start()
-  // Announced in the registry, stopped by /api/shutdown and signals, uncaught errors logged. Launched processes
-  // outlive the daemon on purpose (re-adopted on its next start): stopping it is not stopping them.
+  // Announced in the registry, stopped by /api/shutdown, signals and the tray, uncaught errors logged; its tray icon.
+  // Launched processes outlive the daemon on purpose (re-adopted on its next start): stopping it is not stopping them.
   daemon.ready({
     onStop: () => {
       log.info('launched processes keep running')
@@ -31,13 +32,24 @@ server.on('listening', () => {
       names.close()
       server.close()
     },
+    tray: {
+      glyph: ANCHOR,
+      colors: COLORS,
+      // Its name while the proxy serves it (http://porlocal.localhost), else the daemon's own address.
+      page: () => names.status().dashboard ?? daemon.url(),
+      onClick: (id) => {
+        const url = serviceUrlOf(id)
+        if (!url) throw new Error(`unknown tray item ${id}`)
+        openUrl(url)
+      },
+    },
   })
   if (!traySupported()) return
-  ensureTray()
-    .then((pid) => log.info(`tray running (PID ${pid})`))
-    .catch((err) => log.error('tray did not start', err))
-})
-server.on('error', (err: NodeJS.ErrnoException) => {
-  log.error(err.code === 'EADDRINUSE' ? 'another daemon already listens on this port' : 'server error', err)
-  process.exit(1)
+  let current: StateResponse | null = null
+  followState((state) => {
+    const { view, balloons } = trayView(state, current)
+    current = state
+    daemon.tray.show(view)
+    for (const balloon of balloons) daemon.tray.notify(balloon)
+  })
 })

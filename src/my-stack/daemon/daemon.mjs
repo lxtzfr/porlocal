@@ -1,11 +1,14 @@
 // FILE GENERATED - DO NOT EDIT: copied from my-stack (daemon) by `my-stack update`; edit it in the my-stack repo.
-import { closeSync, mkdirSync, openSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { autostartEnabled, autostartEntry, disableAutostart, enableAutostart } from './autostart.mjs'
+import { fileURLToPath } from 'node:url'
+import { autostartCurrent, autostartEnabled, autostartEntry, disableAutostart, enableAutostart } from './autostart.mjs'
 import { buildIdOf } from './buildId.mjs'
-import { isAlive, spawnHidden } from './proc.mjs'
-import { announce, withdraw } from './registry.mjs'
+import { createDaemonTray } from './daemonTray.mjs'
+import { isAlive, spawnDaemon, spawnHidden } from './proc.mjs'
+import { announce, porlocalHome, registryFile, withdraw } from './registry.mjs'
 
 /** @typedef {import('./autostart.mjs').RunCommand} RunCommand */
 
@@ -14,7 +17,8 @@ import { announce, withdraw } from './registry.mjs'
  * @property {string} name lowercase `[a-z0-9-]`: log lines, registry and autostart file names
  * @property {string} version the running code's version (package.json)
  * @property {number | (() => number)} port on 127.0.0.1; a function when it comes from an env var or a config file
- * @property {string} logDir `daemon.log` goes there (a detached start appends the daemon's stdout and stderr to it)
+ * @property {string} [logDir] `daemon.log` goes there (a detached start appends the daemon's stdout and stderr to it);
+ *   default `cacheDir(name)`, the same place for every daemon
  * @property {RunCommand} run the daemon process in the foreground (your CLI's `daemon run`): what `start` spawns detached
  * @property {RunCommand} [start] starts it detached and returns (your CLI's `daemon start`): what Windows runs at
  *   login; without one, `run` with its output appended to the log
@@ -54,16 +58,27 @@ import { announce, withdraw } from './registry.mjs'
 /**
  * @typedef {object} ReadyOptions
  * @property {() => void | Promise<void>} [onStop] the daemon's own cleanup (close its server, stop its jobs) on
- *   `/api/shutdown`, SIGINT, SIGTERM; the process exits after it
+ *   `/api/shutdown`, SIGINT, SIGTERM, the tray's Stop; the process exits after it (the kit stops the tray)
+ * @property {import('./daemonTray.mjs').DaemonTrayOptions} [tray] its tray icon (Windows), started now and stopped
+ *   with the daemon; `daemon.tray.show` fills it
  */
 
 /**
- * @typedef {object} ListenOptions
- * @property {import('node:http').RequestListener} [handler] every request but the daemon routes; default: 404
- * @property {() => void | Promise<void>} [onStop]
+ * @typedef {ReadyOptions & { handler?: import('node:http').RequestListener }} ListenOptions `handler`: every request
+ *   but the daemon routes; default: 404
  */
 
+/** A failure the user acts on (did not start, port taken): a CLI prints its message, not a stack. */
+export class DaemonError extends Error {}
+
+/**
+ * Where every daemon's log goes: `$XDG_CACHE_HOME/<name>`, else `~/.cache/<name>`, on every OS.
+ * @param {string} name
+ */
+export const cacheDir = (name) => join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), name)
+
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const RESTARTER = fileURLToPath(new URL('./restart.mjs', import.meta.url))
 
 /**
  * One local daemon: the CLI side (health, start, stop, restartIfStale, autostart) and the daemon side (ready,
@@ -81,7 +96,7 @@ export function defineDaemon(config) {
   const codeDir = config.codeDir ?? (firstArg && isAbsolute(firstArg) ? dirname(firstArg) : null)
   const port = () => (typeof config.port === 'function' ? config.port() : config.port)
   const url = () => `http://127.0.0.1:${port()}`
-  const logFile = join(config.logDir, 'daemon.log')
+  const logFile = join(config.logDir ?? cacheDir(name), 'daemon.log')
   const home = config.home ?? null
   const buildId = () => (config.buildFiles?.length ? buildIdOf(config.buildFiles) : version)
   /** @type {import('./autostart.mjs').AutostartSpec} */
@@ -92,9 +107,10 @@ export function defineDaemon(config) {
   /**
    * What answers on the port. A timeout is `busy`, never `down`: a daemon blocked for a few seconds (a long scan)
    * must not be started twice, nor reported stopped.
+   * @param {boolean} [retry]
    * @returns {Promise<Probe>}
    */
-  async function probe() {
+  async function probe(retry = true) {
     try {
       const res = await fetch(`${url()}/api/health`, { signal: AbortSignal.timeout(healthTimeoutMs) })
       const body = res.ok ? await res.json().catch(() => null) : null
@@ -102,7 +118,9 @@ export function defineDaemon(config) {
     } catch (error) {
       // Anything but a timeout (refused, reset) means no daemon there.
       const { name: kind } = /** @type {Error} */ (error)
-      return { state: kind === 'TimeoutError' || kind === 'AbortError' ? 'busy' : 'down' }
+      if (kind === 'TimeoutError' || kind === 'AbortError') return { state: 'busy' }
+      // Once more: fetch reuses a kept-alive socket, reset when the daemon it reached has stopped since.
+      return retry ? probe(false) : { state: 'down' }
     }
   }
 
@@ -122,7 +140,7 @@ export function defineDaemon(config) {
     }
     if (p.state === 'up') return p.health
     if (p.state === 'down') return null
-    throw new Error(p.state === 'busy'
+    throw new DaemonError(p.state === 'busy'
       ? `the ${name} daemon on port ${port()} is busy (no health answer for ${timeoutMs / 1000} s): see ${logFile}`
       : `port ${port()} is taken by a program that is not a daemon`)
   }
@@ -140,7 +158,7 @@ export function defineDaemon(config) {
   // A daemon older than the kit answers no name: it counts as ours (and stale, its build id missing).
   const ours = (/** @type {DaemonHealth} */ h) => h.name === undefined || h.name === name
   const assertOurs = (/** @type {DaemonHealth} */ h) => {
-    if (!ours(h)) throw new Error(`port ${port()} is taken by the ${h.name} daemon (PID ${h.pid}), not ${name}`)
+    if (!ours(h)) throw new DaemonError(`port ${port()} is taken by the ${h.name} daemon (PID ${h.pid}), not ${name}`)
   }
 
   /**
@@ -162,23 +180,18 @@ export function defineDaemon(config) {
       assertOurs(running)
       return { ...running, started: false }
     }
-    mkdirSync(config.logDir, { recursive: true })
-    const out = openSync(logFile, 'a')
-    const { command = process.execPath, args, cwd } = config.run
     /** @type {number | null} */
     let exited = null
-    const child = spawnHidden(command, args, { cwd, detached: true, stdio: ['ignore', out, out] })
-    closeSync(out)
+    const child = spawnDaemon(config.run, logFile)
     child.on('exit', (code) => (exited = code ?? -1))
     child.on('error', () => (exited = -1))
-    child.unref()
     for (const end = Date.now() + timeoutMs; Date.now() < end; ) {
       await sleep(100)
       const answer = await health()
       if (answer && ours(answer)) return { ...answer, started: true }
-      if (exited !== null) throw new Error(`the ${name} daemon exited at start (code ${exited}): see ${logFile}`)
+      if (exited !== null) throw new DaemonError(`the ${name} daemon exited at start (code ${exited}): see ${logFile}`)
     }
-    throw new Error(`the ${name} daemon did not answer within ${timeoutMs / 1000} s: see ${logFile}`)
+    throw new DaemonError(`the ${name} daemon did not answer within ${timeoutMs / 1000} s: see ${logFile}`)
   }
 
   /** Stops the daemon and waits until its process is gone; its PID, or null when none ran. */
@@ -196,7 +209,7 @@ export function defineDaemon(config) {
       await sleep(100)
       if (!isAlive(running.pid) && (await probe()).state !== 'up') return running.pid
     }
-    throw new Error(`the ${name} daemon (PID ${running.pid}) did not stop within ${timeoutMs / 1000} s: see ${logFile}`)
+    throw new DaemonError(`the ${name} daemon (PID ${running.pid}) did not stop within ${timeoutMs / 1000} s: see ${logFile}`)
   }
 
   async function restart() {
@@ -222,9 +235,43 @@ export function defineDaemon(config) {
     return `${name} daemon restarted (${reason}, PID ${started.pid})`
   }
 
+  /**
+   * Restarts a stale daemon, then starts it unless it runs: what a CLI command that needs the daemon calls first.
+   * Resolves its health, `started`, and `restarted` (the line saying why, or null).
+   */
+  async function ensure() {
+    const restarted = await restartIfStale()
+    const h = await start()
+    return { ...h, started: h.started || restarted !== null, restarted }
+  }
+
+  /** Whether this daemon runs: it answers as itself (or as one older than the kit), or is busy. */
+  async function running() {
+    const p = await probe()
+    return p.state === 'busy' || (p.state === 'up' && ours(p.health))
+  }
+
+  /**
+   * One call to the daemon's JSON API: GET without `body`, POST with it as JSON. Throws a DaemonError with the
+   * daemon's `{ error }` on a failed status.
+   * @param {string} path
+   * @param {unknown} [body]
+   * @param {{ timeoutMs?: number }} [options] default: no timeout (an action may take long)
+   * @returns {Promise<any>}
+   */
+  async function request(path, body, { timeoutMs: limit } = {}) {
+    const init = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+    const res = await fetch(`${url()}${path}`, { ...init, signal: limit ? AbortSignal.timeout(limit) : undefined })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) throw new DaemonError(data?.error ?? `HTTP ${res.status} from ${path}`)
+    return data
+  }
+
   /** @typedef {import('./autostart.mjs').AutostartOptions} AutostartOptions */
   const autostart = {
     enabled: (/** @type {AutostartOptions} */ options = {}) => autostartEnabled(autostartSpec, options),
+    /** Whether the login item holds what `enable` writes now (false: an older format or command, or none). */
+    current: (/** @type {AutostartOptions} */ options = {}) => autostartCurrent(autostartSpec, options),
     enable: (/** @type {AutostartOptions} */ options = {}) => enableAutostart(autostartSpec, options),
     disable: (/** @type {AutostartOptions} */ options = {}) => disableAutostart(autostartSpec, options),
     /** The login item's file and content, written nowhere (tests). */
@@ -235,6 +282,21 @@ export function defineDaemon(config) {
 
   /** @type {{ startedAt: string, buildId: string, stop: (reason: string) => Promise<void> } | null} */
   let self = null
+
+  /**
+   * Stops this daemon and starts it again from its `run` command (new code included): a restarter process waits for
+   * this PID to be gone, then starts it as `start` does. From the daemon itself (its tray's Restart).
+   */
+  function restartSelf() {
+    log('restarting')
+    spawnHidden(process.execPath, [RESTARTER, String(process.pid), JSON.stringify({ run: config.run, logFile })], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref()
+    void self?.stop('restart')
+  }
+
+  const tray = createDaemonTray({ name, url, logFile, log, restart: restartSelf, stop: () => void shutdown() })
 
   /** This process's health (`/api/health`). */
   const healthBody = () =>
@@ -250,11 +312,12 @@ export function defineDaemon(config) {
     })
 
   /**
-   * In the daemon process, once it listens: announces it to porlocal, stops it on SIGINT / SIGTERM / SIGBREAK and
-   * `/api/shutdown` (`onStop`, withdraw, exit 0), logs uncaught errors instead of dying. Returns its stop function.
+   * In the daemon process, once it listens: announces it to porlocal, starts its tray, stops it on SIGINT / SIGTERM /
+   * SIGBREAK and `/api/shutdown` (`onStop`, tray, withdraw, exit 0), logs uncaught errors instead of dying. Returns
+   * its stop function.
    * @param {ReadyOptions} [options]
    */
-  function ready({ onStop } = {}) {
+  function ready({ onStop, tray: trayOptions } = {}) {
     if (self) return self.stop
     /** @type {Promise<void> | null} */
     let stopping = null
@@ -266,6 +329,7 @@ export function defineDaemon(config) {
         } catch (error) {
           log(`stop hook failed: ${/** @type {Error} */ (error).stack ?? error}`)
         }
+        tray.stop()
         withdraw(name, process.pid)
         process.exit(0)
       })())
@@ -280,10 +344,12 @@ export function defineDaemon(config) {
       shutdown: `${url()}/api/shutdown`,
     })
     log(`${version} (build ${self.buildId}) on ${url()}, PID ${process.pid}${home ? `, home ${home}` : ''}${file ? `, announced in ${file}` : ''}`)
+    if (!file && existsSync(porlocalHome())) log(`not announced: another ${name} daemon holds ${registryFile(name)}`)
     for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGBREAK'])) process.on(signal, () => void stopSelf(signal))
     process.on('exit', () => withdraw(name, process.pid))
     process.on('uncaughtException', (error) => log(`uncaught: ${error.stack ?? error.message}`))
     process.on('unhandledRejection', (error) => log(`unhandled rejection: ${/** @type {Error} */ (error)?.stack ?? error}`))
+    if (trayOptions) tray.start(trayOptions)
     return stopSelf
   }
 
@@ -305,9 +371,10 @@ export function defineDaemon(config) {
   }
 
   /**
-   * First in a node:http listener: refuses (403) any request whose `Host` is not this daemon's (DNS rebinding),
-   * answers `GET /api/health` and `POST /api/shutdown`; true when it answered, false for the app's requests.
-   * Shutdown wants a JSON content type: a web page can then only send it after a CORS preflight, which it never passes.
+   * First in a node:http listener: refuses any request whose `Host` is not this daemon's (403: DNS rebinding) and any
+   * write (not GET / HEAD) without a JSON content type (415: a web page can then only send it after a CORS
+   * preflight, which it never passes), answers `GET /api/health` and `POST /api/shutdown`; true when it answered,
+   * false for the app's requests.
    * @param {import('node:http').IncomingMessage} req
    * @param {import('node:http').ServerResponse} res
    */
@@ -317,12 +384,12 @@ export function defineDaemon(config) {
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify(body))
     }
+    const read = req.method === 'GET' || req.method === 'HEAD'
     if (!hostAllowed(req)) json(403, { error: `host ${req.headers.host ?? '(none)'} not allowed` })
-    else if (path === '/api/health' && req.method === 'GET') json(200, healthBody())
-    else if (path === '/api/shutdown' && req.method === 'POST') {
-      if (!String(req.headers['content-type']).startsWith('application/json')) json(415, { error: 'send a JSON body' })
-      else json(200, shutdown())
-    } else return false
+    else if (!read && !String(req.headers['content-type']).startsWith('application/json')) json(415, { error: 'send a JSON body' })
+    else if (path === '/api/health' && read) json(200, healthBody())
+    else if (path === '/api/shutdown' && req.method === 'POST') json(200, shutdown())
+    else return false
     return true
   }
 
@@ -332,18 +399,14 @@ export function defineDaemon(config) {
    * @param {ListenOptions} [options]
    * @returns {Promise<import('node:http').Server>}
    */
-  function listen({ handler, onStop } = {}) {
+  function listen({ handler, onStop, tray: trayOptions } = {}) {
     const server = createServer((req, res) => {
       if (handle(req, res)) return
       if (handler) return handler(req, res)
       res.writeHead(404, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: 'not found' }))
     })
-    server.on('error', (error) => {
-      const code = /** @type {NodeJS.ErrnoException} */ (error).code
-      log(code === 'EADDRINUSE' ? `port ${port()} is taken (another ${name} daemon? \`status\`)` : `server error: ${error.message}`)
-      process.exit(1)
-    })
+    exitOnServerError(server)
     return new Promise((resolve) =>
       server.listen(port(), '127.0.0.1', () => {
         ready({
@@ -352,10 +415,23 @@ export function defineDaemon(config) {
             server.closeAllConnections()
             server.close()
           },
+          tray: trayOptions,
         })
         resolve(server)
       }),
     )
+  }
+
+  /**
+   * A daemon with its own server: a listen error (its port taken) is logged and exits 1, as `listen` does.
+   * @param {import('node:net').Server} server
+   */
+  function exitOnServerError(server) {
+    server.on('error', (error) => {
+      const code = /** @type {NodeJS.ErrnoException} */ (error).code
+      log(code === 'EADDRINUSE' ? `port ${port()} is taken (another ${name} daemon? \`status\`)` : `server error: ${error.stack ?? error.message}`)
+      process.exit(1)
+    })
   }
 
   return {
@@ -375,13 +451,19 @@ export function defineDaemon(config) {
     stop,
     restart,
     restartIfStale,
+    ensure,
+    running,
+    request,
     autostart,
     healthBody,
     ready,
     shutdown,
+    restartSelf,
+    tray,
     hostAllowed,
     handle,
     listen,
+    exitOnServerError,
   }
 }
 

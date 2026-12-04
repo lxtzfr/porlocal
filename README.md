@@ -27,7 +27,8 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
     started by hand), then its repos and their env links, one line per service with start / stop / restart / logs;
   - live logs, light and dark themes.
 - **Devices**: `adb reverse` mappings kept for every connected phone, re-applied when it reconnects.
-- **Tray icon** (Windows): green, yellow or grey, a balloon when something changes, the dashboard on click.
+- **Tray icon** (Windows), shown while the daemon runs: green or yellow, a balloon when something changes, the
+  dashboard on click, the running services, the daemon's log, restart and stop in its menu.
 - **Other local daemons**: one announcing itself in `~/.porlocal/daemons/<name>.json` (`name`, `port`, `pid`, `url`,
   `version`) is listed by `porlocal status` and `porlocal ports` on its own port, never as a conflict or a process
   started by hand, and on the dashboard's home: answering or busy, a link when it serves a page.

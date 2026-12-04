@@ -1,6 +1,6 @@
 // FILE GENERATED - DO NOT EDIT: copied from my-stack (daemon) by `my-stack update`; edit it in the my-stack repo.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -93,6 +93,21 @@ WantedBy=default.target
  * @param {AutostartOptions} [options]
  */
 export const autostartEnabled = (spec, options) => existsSync(autostartEntry(spec, options).file)
+
+/**
+ * Whether the login item holds exactly what `enableAutostart` writes now: false for none, or one of an older format
+ * or command (`autostart on` rewrites it).
+ * @param {AutostartSpec} spec
+ * @param {AutostartOptions} [options]
+ */
+export function autostartCurrent(spec, options) {
+  const { file, content } = autostartEntry(spec, options)
+  try {
+    return readFileSync(file, 'utf-8') === content
+  } catch {
+    return false
+  }
+}
 
 /**
  * Writes the login item (systemd: also enables it); returns its file.

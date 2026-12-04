@@ -13,25 +13,27 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
 - `node dist/cli.js <command>` (`pnpm link --global`: the `porlocal` command). `porlocal --help` lists the commands.
 - Dev servers go through porlocal (`localDev.services` in `package.json`): `porlocal run dashboard` (Vite, needs the daemon),
   `porlocal run build-watch` (tsc --watch). The dashboard lists a checkout's declared services and starts them.
-- Try it without touching the real daemon: `PORLOCAL_HOME=<tmp dir> PORLOCAL_PORT=4790 PORLOCAL_PROXY_PORT=4791 node dist/cli.js ...` (names then `http://<name>:4791`), then
+- Try it without touching the real daemon: `PORLOCAL_HOME=<tmp dir> XDG_CACHE_HOME=<tmp dir> PORLOCAL_PORT=4790 PORLOCAL_PROXY_PORT=4791 node dist/cli.js ...` (names then `http://<name>:4791`; its log in `<tmp dir>/porlocal`), then
   `daemon stop` and stop what it launched.
 
 ## Layout
 
 - `src/cli.ts` (CLI, talks HTTP to the daemon, starts it detached on demand: `client.ts`). `src/daemonConfig.ts`: the
-  daemon for both sides (health, shutdown, detached start, restart when stale, login autostart, registry) on the
-  shared daemon module, `src/my-stack/daemon/` (generated `.mjs` copies with JSDoc types, `allowJs`: never edited here).
+  daemon for both sides on the shared daemon module, `src/my-stack/daemon/` (generated `.mjs` copies with JSDoc types,
+  `allowJs`: never edited here), which runs it as every other local daemon: `daemon <verb>` (verbs, output, exit
+  codes), health, shutdown, Host and JSON checks, detached start, restart when stale, log (`~/.cache/porlocal/`),
+  login autostart, registry, the tray and its base menu.
 - `src/daemon/`: `main.ts`, `server.ts` (JSON API on 127.0.0.1:4780, SSE streams: `events.ts` feeds, `logTail.ts`;
   the built dashboard via `static.ts`), `supervisor.ts` (leases,
   processes, owners), `adb.ts` (device bindings), `zombies.ts` (dev processes of known checkouts not run by porlocal), `projectPorts.ts` (the projects' ports, their
   status and who holds them), `checkouts.ts` (known checkouts, their branch, their links: `.env.local` stale or target
   down), `projectGroups.ts` (linked checkouts grouped, the project named; one machine snapshot feeds them all), `localNames.ts` (the host names: routes, the switch of `.env.local` to them) + `proxy.ts` (the
   reverse proxy on :80, `PORLOCAL_PROXY_PORT`), `wtActions.ts`
-  (a slot's `free` / `done`: the repo's own `pnpm wt`, run in its main checkout; a repo without a `wt` script: none), `state.ts` (`~/.porlocal/state.json`, logs in `~/.porlocal/logs/`).
+  (a slot's `free` / `done`: the repo's own `pnpm wt`, run in its main checkout; a repo without a `wt` script: none), `state.ts` (`~/.porlocal/state.json`, the services' logs in `~/.porlocal/logs/`).
   Local daemons announced in `~/.porlocal/daemons/` (`listDaemons()`, this one too) are neither zombies nor port conflicts;
   `localDaemons.ts` probes their health in the background (never in the machine snapshot, which only reads the last result).
-- `src/tray/`: `main.ts` (`porlocal tray`, its own detached process, outlives the daemon, fed by `/api/events`; the icon
-  is the module's `startTray`), `view.ts` (anchor glyph, colours, menu, balloons: all the logic).
+- `src/tray/view.ts`: what the daemon's tray shows (anchor glyph, colours, status, the services' items, balloons) on
+  top of the module's base menu; the daemon's `main.ts` feeds it the state in process.
 - `src/hosts/`: the hosts helper (`porlocal hosts install`): a PowerShell script copied under Program Files, run as
   SYSTEM by a task the user may only run, that rewrites only the `# porlocal begin/end` block with `*.localhost` names.
 - `src/api.ts`: the API's response types, types only; `src/projectView.ts`: the one view (groups of linked
@@ -60,5 +62,5 @@ same `.env.local` block `wt env` writes. The slot layout, links, services and th
   daemon when it runs this checkout's build (what it launched keeps running), and every CLI command does the same. A
   daemon running another checkout's build is left alone (`daemon status` says which); `node dist/cli.js daemon restart`
   moves it here. A stale build hides the fix (a "fixed" bug that still happens is a stale daemon first). The tray is
-  its own process: `porlocal tray stop`, then `porlocal tray`, after a change under `src/tray/`.
+  the daemon's: restarting it restarts the tray.
 - Paths go through `normalize()` (realpath, `/`): git prints long paths, a cwd may be a Windows 8.3 short one.

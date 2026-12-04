@@ -102,7 +102,6 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
     },
   }
   const routes: Record<string, (body: any, url: URL) => Promise<unknown> | unknown> = {
-    'GET /api/health': daemon.healthBody,
     'GET /api/state': state,
     'POST /api/run': async (body: RunRequest) => withUrl(await sup.run(body)),
     'POST /api/stop': (body) => withUrl(sup.stop(body.id)),
@@ -146,17 +145,12 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
       return sup.run({ cwd: ws.path, service: body.service, callerPid: process.pid, ownerPid: null, env: {} }).then(withUrl)
     },
     'POST /api/checkout/wt': (body) => runWt(knownCheckout(body.path), body.command, log),
-    // Exits just after answering (main's onStop, then exit): the caller waits for this PID to be gone.
-    'POST /api/shutdown': () => daemon.shutdown(),
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
-    // Local only: a web page can't drive it through DNS rebinding (Host) or a simple cross-site form (JSON only).
-    const host = (req.headers.host ?? '').replace(/:\d+$/, '')
-    if (host !== '127.0.0.1' && host !== 'localhost') {
-      res.writeHead(403).end()
-      return
-    }
+    // The daemon module first: health, shutdown, and local only (no DNS rebinding through Host, no cross-site form:
+    // a write must be JSON).
+    if (daemon.handle(req, res)) return
     const url = new URL(req.url ?? '/', `http://${req.headers.host}`)
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
       const file = dashboardFile(url.pathname)
@@ -177,10 +171,6 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
       res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'not found' }))
       return
     }
-    if (req.method === 'POST' && !(req.headers['content-type'] ?? '').startsWith('application/json')) {
-      res.writeHead(415).end()
-      return
-    }
     try {
       const body = req.method === 'POST' ? await readBody(req) : {}
       const result = await route(body, url)
@@ -193,6 +183,13 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
       res.writeHead(user ? 400 : 500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: (err as Error).message }))
     }
   })
+  daemon.exitOnServerError(server)
   server.listen(daemon.port(), '127.0.0.1')
-  return server
+  return {
+    server,
+    /** `listener` gets the state now and whenever it changes, in this process (the tray), as `/api/events` sends it. */
+    followState(listener: (state: StateResponse) => void): void {
+      feeds.state.add({ send: (_event, json) => listener(JSON.parse(json)), onClose: () => {} })
+    },
+  }
 }
