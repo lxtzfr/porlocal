@@ -7,6 +7,9 @@ import { join } from 'node:path'
 import { HOME, HOSTS_REQUEST } from '../paths.js'
 import { ELEVATE_PS1, HOSTS_BEGIN, HOSTS_END, HOSTS_HELPER_PS1, HOSTS_INSTALL_PS1, HOSTS_TASK } from './scripts.js'
 
+// Windows' own tools by full path: under Git Bash, PATH finds GNU whoami first.
+const sys32 = (exe: string) => join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', exe)
+
 /** installed: for this porlocal home; other: installed for another one (a test home); missing; unsupported: no helper for this OS. */
 export type HelperState = 'installed' | 'missing' | 'other' | 'unsupported'
 
@@ -36,7 +39,7 @@ const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&apos;/g, 
 
 export function helperState(request = HOSTS_REQUEST): HelperState {
   if (process.platform !== 'win32') return 'unsupported'
-  const r = spawnSync('schtasks', ['/query', '/tn', HOSTS_TASK, '/xml'], { encoding: 'utf-8', windowsHide: true })
+  const r = spawnSync(sys32('schtasks.exe'), ['/query', '/tn', HOSTS_TASK, '/xml'], { encoding: 'utf-8', windowsHide: true })
   if (r.status !== 0) return 'missing'
   const args = unescapeXml(/<Arguments>([^<]*)<\/Arguments>/.exec(r.stdout)?.[1] ?? '')
   return args.toLowerCase().includes(`-request "${request.toLowerCase()}"`) ? 'installed' : 'other'
@@ -48,12 +51,12 @@ export function requestNames(names: string[], request = HOSTS_REQUEST): Promise<
   writeFileSync(`${request}.tmp`, names.map((n) => `${n}\n`).join(''))
   renameSync(`${request}.tmp`, request)
   return new Promise((resolve, reject) => {
-    execFile('schtasks', ['/run', '/tn', HOSTS_TASK], { windowsHide: true }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim() || err.message)) : resolve()))
+    execFile(sys32('schtasks.exe'), ['/run', '/tn', HOSTS_TASK], { windowsHide: true }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim() || err.message)) : resolve()))
   })
 }
 
 function userSid(): string {
-  const out = spawnSync('whoami', ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf-8', windowsHide: true }).stdout ?? ''
+  const out = spawnSync(sys32('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf-8', windowsHide: true }).stdout ?? ''
   const sid = /"(S-1-5-21-[\d-]+)"/.exec(out)?.[1]
   if (!sid) throw new Error(`could not read your user SID (whoami /user: ${out.trim() || 'no output'})`)
   return sid
