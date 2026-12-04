@@ -103,9 +103,34 @@ export function projectView(state: StateResponse, machine: MachineResponse | und
   return groups.filter((g) => g.checkouts.length)
 }
 
-/** `server-2/api`: a link's target named as the checkouts list names it. */
-export const targetLabel = (views: CheckoutView[], workspace: string, service: string) =>
-  `${views.find((v) => v.checkout.path === workspace)?.checkout.label ?? basename(workspace)}/${service}`
+/** `server-2/api`: a link's target named as the checkouts list names it; `web` alone when the service bears its repo's name. */
+export const targetLabel = (views: CheckoutView[], workspace: string, service: string) => {
+  const c = views.find((v) => v.checkout.path === workspace)?.checkout
+  const label = c?.label ?? basename(workspace)
+  return service === (c?.repo ?? basename(workspace)) ? label : `${label}/${service}`
+}
 
 /** The group a checkout is in: a link leaving it (a slot using a main checkout) is worth flagging. */
 export const groupOf = (groups: GroupView[], path: string) => groups.find((g) => g.group.paths.includes(path))?.group
+
+/**
+ * What a process started outside porlocal is, from its command line: `vite dev`, `brain daemon run`,
+ * `dist/src/main`; the executable's name when nothing better shows.
+ */
+export function processLabel(z: Pick<Zombie, 'name' | 'cmd' | 'checkout'>): string {
+  const args = (z.cmd.match(/"[^"]*"|\S+/g) ?? []).map((a) => a.replace(/^"+|"+$/g, '').replace(/\\/g, '/')).filter(Boolean)
+  // Skip the executable, a `cmd /c`, and the runtime's own flags.
+  let i = 1
+  while (i < args.length && (args[i]!.startsWith('-') || /^\/[a-z]$/i.test(args[i]!))) i++
+  const target = args[i]
+  if (!target) return z.name
+  const words = args.slice(i + 1).filter((a) => !a.startsWith('-') && !a.includes('/')).slice(0, 2)
+  const pkg = /node_modules\/(?:\.bin\/\/?\.\.\/)?((?:@[^/]+\/)?[^/]+)/.exec(target)
+  if (pkg) return [pkg[1], ...words].join(' ')
+  if (!target.includes('/')) return [z.name.replace(/\.exe$/i, ''), target, ...words].join(' ')
+  const root = z.checkout.replace(/\/$/, '') + '/'
+  const inside = target.toLowerCase().startsWith(root.toLowerCase()) ? target.slice(root.length) : basename(target)
+  // `bin/brain.mjs`: the tool's name; a deeper path stays a path.
+  const file = /^(?:bin\/)?([^/]+)\.(?:m?js|cjs|ts|cmd|bat|ps1)$/.exec(inside)
+  return [file ? file[1] : inside, ...words].join(' ')
+}

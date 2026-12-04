@@ -2,7 +2,7 @@ import { ActionIcon, Anchor, Badge, Group, Menu, Stack, Text, Tooltip } from '@m
 import { IconDots, IconFileText, IconPin, IconPlayerPlay, IconPlayerStop, IconRefresh, IconTrash } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import type { Zombie } from '../../../src/api'
-import type { Proc, ServiceRow } from '../../../src/projectView'
+import { processLabel, type Proc, type ServiceRow } from '../../../src/projectView'
 import { serviceUrl } from '../../../src/urls'
 import { useDaemonState, useProcessAction, useStartService, type ProcessAction } from '../api'
 import { ago, isRunning } from '../format'
@@ -41,10 +41,22 @@ const Pill = ({ color, children }: { color: string; children: ReactNode }) => (
   <Badge color={color} variant="light" size="sm" tt="none" fw={500}>{children}</Badge>
 )
 
+/** Running, but not by porlocal: started in a terminal, an IDE, a script. */
+function External({ orphan }: { orphan: boolean }) {
+  const tip = orphan
+    ? 'Started outside porlocal, and whatever started it is gone: porlocal neither stops nor restarts it'
+    : 'Started outside porlocal (a terminal, an IDE): porlocal neither stops nor restarts it'
+  return (
+    <Tooltip label={tip} multiline maw={360}>
+      <span><Pill color="orange">external{orphan ? ' · orphan' : ''}</Pill></span>
+    </Tooltip>
+  )
+}
+
 /** The state in words, in a pill (never colour alone), and the one detail worth seeing without hovering. */
 function Status({ r, now }: { r: ServiceRow; now: number }) {
   const p = r.process
-  if (r.hand?.length) return <Pill color="orange">by hand{r.hand.some((z) => z.orphan) ? ' · orphan' : ''}</Pill>
+  if (r.hand?.length) return <External orphan={r.hand.some((z) => z.orphan)} />
   if (!p) return <Pill color="gray">not started</Pill>
   if (p.ownerLostAt && isRunning(p.status)) {
     const left = Math.max(0, Math.round((p.graceMs - (now - p.ownerLostAt)) / 1000))
@@ -80,7 +92,7 @@ function details(r: ServiceRow): ReactNode {
     p?.owner && `started by ${p.owner.name} (PID ${p.owner.pid})`,
     p && isRunning(p.status) && `PID ${p.pid}${p.root && p.root !== p.pid ? `, tree ${p.root}` : ''}`,
     p?.status === 'stopped' && p.stopReason,
-    r.hand?.length && `by hand: PID ${r.hand.map((z) => z.pid).join(', ')}`,
+    r.hand?.length && `external: ${r.hand.map((z) => `${processLabel(z)} (PID ${z.pid})`).join(', ')}`,
   ].filter(Boolean)
   return lines.length ? <Stack gap={2}>{lines.map((l) => <Text key={String(l)} size="xs" ff="monospace">{l}</Text>)}</Stack> : null
 }
@@ -159,10 +171,10 @@ export function HandLine({ z }: { z: Zombie }) {
   return (
     <div className="line" data-target={targetKey({ workspace: z.checkout })}>
       <Dot color="orange" />
-      <Tooltip label={<Text size="xs" ff="monospace">{z.cmd}</Text>} multiline maw={640} openDelay={300} position="bottom-start">
-        <Text size="sm" fw={600} truncate className="name">{z.name} <Text span size="xs" c="dimmed" ff="monospace">PID {z.pid}</Text></Text>
+      <Tooltip label={<Text size="xs" ff="monospace">{z.name} · PID {z.pid}<br />{z.cmd}</Text>} multiline maw={640} openDelay={300} position="bottom-start">
+        <Text size="sm" fw={600} truncate className="name">{processLabel(z)}</Text>
       </Tooltip>
-      <Text size="sm" c="orange">by hand{z.orphan ? ' · orphan' : ''}</Text>
+      <div><External orphan={z.orphan} /></div>
       <Group gap={8}>{z.ports.length ? z.ports.map((port) => <Anchor key={port} href={`http://localhost:${port}`} target="_blank" rel="noopener" size="sm" ff="monospace">:{port}</Anchor>) : <Text size="sm" c="dimmed">—</Text>}</Group>
       <span />
       <div className="actions">

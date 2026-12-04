@@ -11,6 +11,8 @@ export interface Project {
   groups: GroupView[]
   running: number
   total: number
+  /** When porlocal last started something in it (ms), 0 if never. */
+  lastStart: number
 }
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
@@ -39,10 +41,11 @@ export function toProjects(groups: GroupView[]): Project[] {
       groups: sorted,
       running: counts.reduce((n, c) => n + c.running, 0),
       total: counts.reduce((n, c) => n + c.total, 0),
+      lastStart: Math.max(0, ...gs.flatMap((g) => g.checkouts.flatMap((v) => v.services.map((r) => r.process?.startedAt ?? 0)))),
     }
   })
-  // What runs first, then the rest by name.
-  return list.sort((a, b) => Number(b.running > 0) - Number(a.running > 0) || a.name.localeCompare(b.name))
+  // What runs first, then the most recently started, then by name.
+  return list.sort((a, b) => Number(b.running > 0) - Number(a.running > 0) || b.lastStart - a.lastStart || a.name.localeCompare(b.name))
 }
 
 /** The daemon's pushed state, as projects. */

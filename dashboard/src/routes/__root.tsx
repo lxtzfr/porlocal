@@ -37,7 +37,7 @@ function Layout() {
         <AppHeader live={live} />
       </AppShell.Header>
       <AppShell.Main>
-        <Container size="lg" px={0}>
+        <Container size="md" px={0}>
           <Outlet />
         </Container>
       </AppShell.Main>

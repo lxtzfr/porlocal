@@ -2,8 +2,8 @@ import { Anchor, Group, Stack, Text, Title } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { GroupCard } from '../components/GroupCard'
 import { LogDrawer } from '../components/LogDrawer'
+import { SlotSection, toSections } from '../components/SlotSection'
 import { HighlightProvider, useFlash } from '../highlight'
 import { useProjects } from '../projects'
 import { Waiting } from './index'
@@ -31,13 +31,14 @@ const Back = () => (
   </Anchor>
 )
 
-/** A project in full: each of its groups of repos, service by service. */
+/** A project in full, worktree by worktree (the main one, each slot, the others), a card per repo, service by service. */
 function ProjectPage() {
   const { slug } = Route.useParams()
   const { focus } = Route.useSearch()
-  const { state, groups, projects } = useProjects()
+  const { state, machine, groups, projects } = useProjects()
   const [logId, setLogId] = useState<string | null>(null)
-  if (!state.data) return <Waiting />
+  // Without the machine feed, every project would look gone.
+  if (!state.data || !machine.data) return <Waiting />
   const p = projects.find((x) => x.slug === slug)
   if (!p) {
     return (
@@ -47,16 +48,19 @@ function ProjectPage() {
       </Stack>
     )
   }
+  // Only the worktrees with something to run in them.
+  const sections = toSections(p.groups).filter((s) => s.checkouts.some((x) => x.view.services.length || x.view.hand.length))
   return (
     <HighlightProvider>
       <Focus focus={focus} ready />
       <Stack gap="md">
         <Back />
-        <Group justify="space-between" align="baseline">
-          <Title order={2}>{p.name}</Title>
-          {p.total > 0 && <Text c="dimmed">{p.running}/{p.total} running</Text>}
-        </Group>
-        {p.groups.map((g) => <GroupCard key={g.group.id} group={g} all={groups} prefix={p.prefix} onLogs={setLogId} />)}
+        <Title order={2}>{p.name}</Title>
+        <Stack gap={40} mt="xs">
+          {sections.map((s) => (
+            <SlotSection key={s.key} s={s} all={groups} prefix={p.prefix} heading={sections.length > 1 || s.slot !== 1 || s.checkouts.length > 1} onLogs={setLogId} />
+          ))}
+        </Stack>
       </Stack>
       <LogDrawer id={logId} onClose={() => setLogId(null)} />
     </HighlightProvider>

@@ -16,24 +16,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   transition: background-color 150ms;
 }
 
 .card-head.row {
   flex-direction: row;
   align-items: center;
-}
-
-/* A checkout inside a group of several. */
-.sub {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--mantine-color-default-border);
-  background-color: var(--mantine-color-default-hover);
-  transition: background-color 150ms;
 }
 
 /* One service: dot | name | state | port | uptime | 4 fixed action places. The same grid in every card,
@@ -55,11 +44,6 @@ body {
 
 .line[data-idle] .name {
   color: var(--mantine-color-dimmed);
-}
-
-.line-empty {
-  padding: 10px 14px;
-  border-top: 1px solid var(--mantine-color-default-border);
 }
 
 [data-lit] {

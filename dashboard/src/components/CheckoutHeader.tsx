@@ -1,9 +1,8 @@
 import { ActionIcon, Anchor, Badge, Group, Stack, Text, Tooltip } from '@mantine/core'
-import { IconArrowLeft, IconArrowRight, IconBrandVscode, IconGitBranch } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
+import { IconArrowLeft, IconArrowRight, IconBrandGit, IconBrandVscode, IconGitBranch } from '@tabler/icons-react'
 import type { Checkout, CheckoutLink, LinkStatus } from '../../../src/api'
-import { groupOf, slotLabel, targetLabel, type CheckoutView, type GroupView } from '../../../src/projectView'
-import { targetKey, useHighlighter, useIsHighlighted } from '../highlight'
+import { groupOf, targetLabel, type CheckoutView, type GroupView } from '../../../src/projectView'
+import { useHighlighter } from '../highlight'
 import { strip } from '../projects'
 import { CheckoutActions } from './CheckoutActions'
 
@@ -77,16 +76,23 @@ export function RepoName({ c, strong, prefix }: { c: Checkout; strong?: boolean;
   )
 }
 
-/** Only what tells checkouts apart: `slot 2`, `main` beside a slot; nothing for a checkout outside the slot layout. */
-export function SlotBadge({ c, inGroup }: { c: Checkout; inGroup: boolean }) {
-  if (c.slot === null || (c.slot === 1 && !inGroup)) return null
-  return <Badge variant="light" size="sm" tt="none" color={c.slot === 1 ? 'blue' : c.free ? 'gray' : 'grape'}>{slotLabel(c)}</Badge>
+/** The repo's page on its host (GitHub, GitLab…): one icon for all, the host on hover. */
+function RemoteLink({ url }: { url: string }) {
+  const host = (() => { try { return new URL(url).hostname } catch { return 'its remote' } })()
+  return (
+    <Tooltip label={`Open on ${host}`}>
+      <ActionIcon component="a" href={url} target="_blank" rel="noopener" variant="subtle" color="gray" aria-label={`Open on ${host}`}>
+        <IconBrandGit size={18} stroke={1.6} />
+      </ActionIcon>
+    </Tooltip>
+  )
 }
 
 export function CheckoutTools({ c }: { c: Checkout }) {
   return (
     <Group gap={2} wrap="nowrap">
       <CheckoutActions c={c} />
+      {c.remote && <RemoteLink url={c.remote.url} />}
       <Tooltip label="Open in VS Code">
         <ActionIcon component="a" href={`vscode://file/${c.path}`} variant="subtle" color="gray" aria-label="Open in VS Code">
           <IconBrandVscode size={18} stroke={1.6} />
@@ -115,28 +121,5 @@ export function Links({ c, ctx }: { c: Checkout; ctx: Ctx }) {
       {uses.map((l) => <LinkChip key={l.key + l.service} l={l} ctx={ctx} />)}
       {users.map((us) => <UsedByChip key={us[0]!.workspace} uses={us} />)}
     </Group>
-  )
-}
-
-/** A checkout's line inside a group of several: name, slot, branch (when it differs), links, tools. */
-export function CheckoutHeader({ v, ctx, right }: { v: CheckoutView; ctx: Ctx; right?: ReactNode }) {
-  const c = v.checkout
-  const g = ctx.group.group
-  const lit = useIsHighlighted(c.path)
-  return (
-    <div className="sub" data-target={targetKey({ workspace: c.path })} data-lit={lit || undefined}>
-      <Group justify="space-between" wrap="nowrap" gap="md">
-        <Group gap="sm" wrap="nowrap" miw={0}>
-          <RepoName c={c} prefix={ctx.prefix} />
-          <SlotBadge c={c} inGroup={ctx.group.checkouts.some((x) => x.checkout.slot !== c.slot)} />
-          {c.branch && c.branch !== g.branch && <Branch name={c.branch} issueUrl={c.issueUrl} />}
-        </Group>
-        <Group gap="sm" wrap="nowrap">
-          {right}
-          <CheckoutTools c={c} />
-        </Group>
-      </Group>
-      <Links c={c} ctx={ctx} />
-    </div>
   )
 }

@@ -45,7 +45,7 @@ export function AppHeader({ live }: { live: boolean }) {
   const s = state.data
   const running = s?.processes.filter((p) => p.status === 'ready' || p.status === 'starting').length ?? 0
   return (
-    <Container size="lg" h="100%">
+    <Container size="md" h="100%">
       <Group h="100%" justify="space-between" wrap="nowrap">
         <UnstyledButton component={Link} to="/">
           <Group gap={8} wrap="nowrap">

@@ -10,7 +10,7 @@ import { registerProject } from '@lxtzfr/wt'
 import { readMsysParents } from './procs.js'
 import { resolveWorkspace, workspaceLabel } from './workspace.js'
 import type { Lease, LocalNamesStatus, MachineResponse, Managed, ProjectPort, StateResponse, Zombie } from './api.js'
-import { projectView, slotLabel, targetLabel } from './projectView.js'
+import { processLabel, projectView, slotLabel, targetLabel } from './projectView.js'
 import { serviceUrl } from './urls.js'
 
 const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports (optional: projects run without it)
@@ -214,7 +214,7 @@ async function main(): Promise<void> {
                 r.process ? `$ ${r.process.cmd}` : r.run ? `declared: ${r.run}` : '',
               ].filter(Boolean).join(', '),
             ]),
-            ...v.hand.map((z) => [z.name, z.ports.join(' ') || 'no port', 'started by hand', `PID ${z.pid}${z.orphan ? ', orphan' : ''}, $ ${z.cmd}`]),
+            ...v.hand.map((z) => [processLabel(z), z.ports.join(' ') || 'no port', 'external', `PID ${z.pid}${z.orphan ? ', orphan' : ''}, $ ${z.cmd}`]),
             ...c.uses.map((l) => {
               const leaves = !group.paths.includes(l.workspace)
               return [`${l.key} ->`, l.port ? String(l.port) : '-', l.status, `${targetLabel(views, l.workspace, l.service)}${leaves ? ' (out of this group)' : ''}${l.status === 'stale' ? `, .env.local has ${l.written ?? 'nothing'}` : ''}`]
