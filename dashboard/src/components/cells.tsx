@@ -1,5 +1,4 @@
 import { Anchor, Code, Text, Tooltip } from '@mantine/core'
-import { IconExternalLink } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
 export const Cmd = ({ children }: { children: string }) => <Code>{children}</Code>
@@ -21,7 +20,6 @@ export function ServiceLink({ url, port }: { url: string; port: number }) {
     <Tooltip label={named ? `${url} · port ${port}` : url} openDelay={400}>
       <Anchor href={url} target="_blank" rel="noopener" size="sm" ff="monospace" className="port" miw={0} onClick={(e) => e.stopPropagation()}>
         <span className="port-text">:{port}</span>
-        <IconExternalLink size={13} stroke={1.8} style={{ flex: 'none' }} />
       </Anchor>
     </Tooltip>
   )
