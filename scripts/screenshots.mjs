@@ -193,8 +193,6 @@ try {
   await shot('project-light', '/p/acme', { height: 1000 })
   // The api's log, opened from its line.
   await shot('logs', '/p/acme', { dark: true, before: `[...document.querySelectorAll('.line')].find((l) => l.querySelector('.name')?.textContent === 'api').querySelector('[aria-label="Logs"]').click()` })
-  // The issues of the machine, from the header.
-  await shot('issues', '/', { dark: true, height: 640, before: `[...document.querySelectorAll('button')].find((b) => /to look at/.test(b.textContent)).click()` })
 } finally {
   ws.close()
   chrome.kill()
