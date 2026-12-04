@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { State } from '../src/api.js'
-import { devTreeRoot, findZombies, leftOverOf } from '../src/daemon/zombies.js'
+import { devTreeRoot, findZombies, leftOverOf, reclaimableOf } from '../src/daemon/zombies.js'
 import type { ProcInfo } from '../src/procs.js'
 
 const table = (procs: Array<[number, number, string, string]>) =>
@@ -73,6 +73,14 @@ est.js start --watch`],
     const idle = z.map((p) => ({ ...p, ports: [] }))
     expect(leftOverOf(idle, 'C:/Git/ws/web', 'pnpm dev').map((p) => p.pid)).toEqual([11])
     expect(leftOverOf(idle, 'C:/Git/ws/web', 'pnpm start:dev')).toEqual([])
+  })
+
+  it('porlocal takes back its own lost run: an orphan of the command or on the service\'s port, never a terminal\'s', () => {
+    const z = leftOverOf(findZombies(state, t, listening, [90], repo), 'C:/Git/ws/web', 'pnpm dev')
+    // 11 runs under a terminal (by hand): never; 44 is an orphan holding the service's port.
+    expect(reclaimableOf(z, 'pnpm dev', [3020]).map((p) => p.pid)).toEqual([44])
+    // An orphan of another command on another port: not this service's.
+    expect(reclaimableOf(z, 'pnpm dev', [3000])).toEqual([])
   })
 })
 

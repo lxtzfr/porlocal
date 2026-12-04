@@ -10,7 +10,7 @@ import { isFree, portHolder, waitListening } from '../ports.js'
 import { ancestry, detectOwner, isAlive, killTree, processTable } from '../procs.js'
 import { preferredPort, refTarget, resolveWorkspace, siblingCheckouts, workspaceLabel, type Workspace } from '../workspace.js'
 import type { Lease, Managed, State, Zombie } from '../api.js'
-import { devTreeRoot, leftOverOf } from './zombies.js'
+import { devTreeRoot, leftOverOf, reclaimableOf } from './zombies.js'
 import { loadState, saveState } from './state.js'
 
 export interface RunRequest {
@@ -270,7 +270,22 @@ export class Supervisor {
 
     // Free port or not: a left-over watcher of this checkout rebuilds and takes it back at its next file change.
     const stop = req.cmd ? undefined : ws.services[req.service]?.stop
-    const leftOver = stop ? [] : leftOverOf(this.zombies(), ws.path, cmd)
+    let leftOver = stop ? [] : leftOverOf(this.zombies(), ws.path, cmd)
+    const before = this.find(id)
+    if (before && leftOver.length) {
+      // Porlocal's own lost run (its watcher restarted it out of the tree porlocal stopped): stopped, not asked about.
+      const ports = [before.port, this.leaseOf(ws.path, req.service)?.port, preferredPort(ws, req.service)].filter((p): p is number => p !== undefined)
+      const mine = reclaimableOf(leftOver, cmd, ports)
+      for (const root of new Set(mine.map((z) => z.root))) {
+        if (!isAlive(root)) continue
+        killTree(root)
+        this.log.warn(`${id}: stopped PID ${root}, porlocal's own earlier run left orphan`)
+      }
+      const freed = mine.flatMap((z) => z.ports)
+      const until = Date.now() + 10_000
+      for (const port of freed) while (Date.now() < until && !(await isFree(port))) await new Promise((r) => setTimeout(r, 300))
+      leftOver = leftOver.filter((z) => !mine.includes(z))
+    }
     if (leftOver.length) {
       const names = leftOver.map((z) => `PID ${z.root} (${z.name}${z.ports.length ? `, port ${z.ports.join(' ')}` : ', not listening'}${z.orphan ? ', orphan' : ''})`).join('; ')
       const lost = this.find(id)?.adopted ? ' porlocal ran it before and lost track of it (a daemon restart, a watcher restart).' : ''

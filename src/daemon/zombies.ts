@@ -20,6 +20,17 @@ export function leftOverOf(zombies: Zombie[], checkout: string, runCmd: string):
   return zombies.filter((z) => z.checkout === checkout && (z.ports.length > 0 || args.every((a) => z.cmd.includes(a))))
 }
 
+/**
+ * What of those left-overs is porlocal's own lost run of the service, to stop without asking: an orphan (no terminal
+ * above it, so nobody's `pnpm dev` by hand) that carries the run command's arguments or holds one of the service's
+ * ports. A watcher restarting its server on its own (Vite on a `.env.local` change) while porlocal stopped it leaves
+ * one. Only asked for a service porlocal ran in that checkout before.
+ */
+export function reclaimableOf(leftOver: Zombie[], runCmd: string, ports: number[]): Zombie[] {
+  const args = runCmd.trim().split(/\s+/).slice(1)
+  return leftOver.filter((z) => z.orphan && (args.every((a) => z.cmd.includes(a)) || z.ports.some((p) => ports.includes(p))))
+}
+
 const isRepo = (path: string) => existsSync(join(path, '.git'))
 
 /**
