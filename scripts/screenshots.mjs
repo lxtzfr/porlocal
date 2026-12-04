@@ -19,7 +19,7 @@ const now = Date.now()
 const min = 60_000
 const owner = { pid: 9120, name: 'Code.exe' }
 const proc = (workspace, label, service, port, cmd, startedAgo, extra = {}) => ({
-  id: `${label}/${service}`, workspace, label, service, port, cmd, pid: 10_000 + port, owner, graceMs: 30_000,
+  id: `${workspace}#${service}`, name: `${label}/${service}`, workspace, label, service, port, cmd, pid: 10_000 + port, owner, graceMs: 30_000,
   status: 'ready', startedAt: now - startedAgo, logFile: `${label}-${service}.log`, ownerAlive: true, ...extra,
 })
 const A = 'C:/dev/acme'

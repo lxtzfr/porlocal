@@ -1,11 +1,12 @@
 import { Code, Drawer, Group, ScrollArea, Text } from '@mantine/core'
 import { IconFileText } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
-import { useLogStream } from '../api'
+import { useDaemonState, useLogStream } from '../api'
 
 // Follows the end of the log while the reader is at the bottom; scrolling up stops following.
 export function LogDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const logs = useLogStream(id)
+  const name = useDaemonState().data?.processes.find((p) => p.id === id)?.name ?? id
   const viewport = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   useEffect(() => {
@@ -24,7 +25,7 @@ export function LogDrawer({ id, onClose }: { id: string | null; onClose: () => v
       title={
         <Group gap={8} wrap="nowrap">
           <IconFileText size={18} stroke={1.6} />
-          <Code>{id}</Code>
+          <Code>{name}</Code>
           {logs.error && <Text c="yellow" size="sm">{logs.error}</Text>}
         </Group>
       }

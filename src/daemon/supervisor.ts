@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { registerProject } from '@lxtzfr/wt'
@@ -6,9 +7,9 @@ import { dependsOn, expandCommand, injectedEnv, readBlock, resolveEnv, writeBloc
 import type { HostOf } from '../hostNames.js'
 import type { Logger } from '../log.js'
 import { DYNAMIC_RANGE, LOGS_DIR } from '../paths.js'
-import { isFree, portHolder, waitListening } from '../ports.js'
+import { isFree, listeningPorts, portHolder, waitListening } from '../ports.js'
 import { ancestry, detectOwner, isAlive, killTree, processTable } from '../procs.js'
-import { preferredPort, refTarget, resolveWorkspace, siblingCheckouts, workspaceLabel, type Workspace } from '../workspace.js'
+import { preferredPort, processId, refTarget, resolveWorkspace, shortLabels, siblingCheckouts, workspaceLabel, type Workspace } from '../workspace.js'
 import type { Lease, Managed, State, Zombie } from '../api.js'
 import { devTreeRoot, leftOverOf, reclaimableOf } from './zombies.js'
 import { loadState, saveState } from './state.js'
@@ -34,6 +35,8 @@ export class UserError extends Error {}
 const DEFAULT_GRACE_MS = 30_000
 const READY_TIMEOUT_MS = 90_000
 const LOG_ROTATE_BYTES = 10 * 1024 * 1024
+/** The processes through which Docker publishes a container's port (Docker Desktop, WSL, Linux). */
+const DOCKER = /^(com\.docker\.backend|com\.docker\.vpnkit|vpnkit|wslrelay|docker-proxy|dockerd|rootlesskit)(\.exe)?$/i
 
 export class Supervisor {
   readonly state: State = loadState()
@@ -47,9 +50,10 @@ export class Supervisor {
   private hostOf: HostOf | undefined
 
   constructor(private readonly log: Logger) {
+    this.migrateIds()
     for (const p of this.state.processes) {
       if (p.status !== 'starting' && p.status !== 'ready') continue
-      if (this.readopt(p)) this.log.info(`${p.id}: re-adopted PID ${p.pid} after a daemon restart`)
+      if (this.readopt(p)) this.log.info(`${p.name}: re-adopted PID ${p.pid} after a daemon restart`)
       else {
         p.status = 'exited'
         p.exitCode = null
@@ -83,8 +87,32 @@ export class Supervisor {
     return p.root !== undefined && isAlive(p.root)
   }
 
+  // Ids were `<folder>/<service>`: two repos of the same folder name shared one (the later run replaced the other's
+  // record). Now the checkout's path: a record keeps its log file, the last one of a shared id wins.
+  private migrateIds(): void {
+    const byId = new Map<string, Managed>()
+    for (const p of this.state.processes) byId.set(processId(p.workspace, p.service), { ...p, id: processId(p.workspace, p.service) })
+    this.state.processes = [...byId.values()]
+    this.relabel()
+  }
+
+  /** Each process named by its checkout's shortest unique path tail, among every checkout porlocal knows. */
+  private relabel(extra: string[] = []): Map<string, string> {
+    const labels = shortLabels([...this.state.processes.map((p) => p.workspace), ...this.state.leases.map((l) => l.workspace), ...extra])
+    for (const p of this.state.processes) {
+      p.label = labels.get(p.workspace) ?? p.label
+      p.name = `${p.label}/${p.service}`
+    }
+    return labels
+  }
+
   save(): void {
+    this.relabel()
     saveState(this.state)
+  }
+
+  private nameOf(path: string, service: string): string {
+    return `${this.relabel([path]).get(path)}/${service}`
   }
 
   readonly portOf: PortOf = (workspace, service) => {
@@ -97,8 +125,18 @@ export class Supervisor {
     return this.state.leases.find((l) => l.workspace === workspace && l.service === service)
   }
 
-  find(id: string): Managed | undefined {
-    return this.state.processes.find((p) => p.id === id)
+  /**
+   * A process by its id, or by what people type: its name (`veezbot/workspace/db`) or any tail of its path and service
+   * (`TRASIM/workspace/db`). Several match: an error naming them.
+   */
+  find(target: string): Managed | undefined {
+    const exact = this.state.processes.find((p) => p.id === target)
+    if (exact) return exact
+    const t = target.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()
+    const named = this.state.processes.filter((p) => p.name?.toLowerCase() === t)
+    const matches = named.length ? named : this.state.processes.filter((p) => `/${p.workspace}/${p.service}`.toLowerCase().endsWith(`/${t}`))
+    if (matches.length > 1) throw new UserError(`${target} is ambiguous: ${matches.map((p) => p.name).join(', ')}`)
+    return matches[0]
   }
 
   /** What a `<host>` is served from: only a process porlocal runs, never one started by hand on its port. */
@@ -130,6 +168,18 @@ export class Supervisor {
     return `PID ${holder.pid}${info ? ` (${info.name})` : ''}`
   }
 
+  /**
+   * Only Docker listens on the port (its backend, WSL's relay): a container publishes it. A detached service's own
+   * container, still up from before porlocal ran it, is not a reason to move it: its idempotent `up` takes it back
+   * (a foreign container makes that `up` fail, which says so).
+   */
+  private heldByDocker(port: number): boolean {
+    const pids = [...listeningPorts()].filter(([, ports]) => ports.includes(port)).map(([pid]) => pid)
+    if (!pids.length) return false
+    const table = processTable()
+    return pids.every((pid) => DOCKER.test(table.get(pid)?.name ?? ''))
+  }
+
   private async pickDynamic(): Promise<number> {
     const leased = new Set(this.state.leases.map((l) => l.port))
     for (let port = DYNAMIC_RANGE.from; port <= DYNAMIC_RANGE.to; port++) {
@@ -149,10 +199,11 @@ export class Supervisor {
     const running = this.running(ws.path, service)
     if (running) return { port: running.port, moved: false }
     const leasedToOther = (port: number) => this.state.leases.find((l) => l.port === port && !(l.workspace === ws.path && l.service === service))
+    const detached = !!ws.services[service]?.stop
     let blocked: string | undefined
     for (const port of new Set([preferred, existing?.port].filter((p): p is number => p !== undefined))) {
       const other = leasedToOther(port)
-      if (!other && (await isFree(port))) return this.setLease(ws, service, port, port === preferred ? undefined : blocked)
+      if (!other && ((await isFree(port)) || (detached && this.heldByDocker(port)))) return this.setLease(ws, service, port, port === preferred ? undefined : blocked)
       blocked ??= `port ${port} is ${other ? `leased to ${other.workspace} (${other.service})` : `taken by ${this.describeHolder(port, ws)}`}`
     }
     if (blocked && !newPort) throw new UserError(`${blocked}: free it (or take another port: run without --keep-port, lease --new-port)`)
@@ -204,8 +255,8 @@ export class Supervisor {
       this.writeEnv(ws)
       if (JSON.stringify(readBlock(ws.path)) === before) continue
       for (const p of this.state.processes.filter((x) => x.workspace === ws.path && !x.stopCmd && (x.status === 'starting' || x.status === 'ready'))) {
-        this.log.info(`${p.id}: restarting, its URLs now ${hostOf ? 'use host names' : 'use ports'}`)
-        void this.restart(p.id).catch((err) => this.log.error(`${p.id}: restart failed`, err))
+        this.log.info(`${p.name}: restarting, its URLs now ${hostOf ? 'use host names' : 'use ports'}`)
+        void this.restart(p.id).catch((err) => this.log.error(`${p.name}: restart failed`, err))
       }
     }
   }
@@ -221,8 +272,8 @@ export class Supervisor {
       // Never a detached service: a database would bounce for a port it doesn't read.
       const running = this.state.processes.filter((p) => p.workspace === other.path && !p.stopCmd && (p.status === 'starting' || p.status === 'ready'))
       for (const p of running) {
-        this.log.info(`${p.id}: restarting, ${workspaceLabel(ws)}/${service} moved to ${port}`)
-        void this.restart(p.id).catch((err) => this.log.error(`${p.id}: restart failed`, err))
+        this.log.info(`${p.name}: restarting, ${workspaceLabel(ws)}/${service} moved to ${port}`)
+        void this.restart(p.id).catch((err) => this.log.error(`${p.name}: restart failed`, err))
       }
       notes.push(`${workspaceLabel(other)}: .env.local now points at ${port}${running.length ? `, restarting ${running.map((p) => p.service).join(', ')}` : ''}`)
     }
@@ -242,15 +293,16 @@ export class Supervisor {
 
   /** Starts what `service` needs and is not up, with the same owner; returns a note per service started. */
   private async startNeeds(ws: Workspace, req: RunRequest, chain: string[]): Promise<string[]> {
-    const id = `${workspaceLabel(ws)}/${req.service}`
+    const id = processId(ws.path, req.service)
+    const name = this.nameOf(ws.path, req.service)
     const notes: string[] = []
     for (const ref of ws.services[req.service]?.needs ?? []) {
       const target = refTarget(ws, ref)
       if (this.running(target.workspace, target.service)?.status === 'ready') continue
       const dep = await this.run({ ...req, cwd: target.workspace, service: target.service, cmd: undefined }, [...chain, id])
-      if (dep.status !== 'ready') throw new UserError(`${id} needs ${dep.id}, which is not ready (porlocal logs ${dep.id})`)
-      this.log.info(`${id}: needs ${dep.id}, up on ${dep.port}`)
-      notes.push(...(dep.notes ?? []), `needs ${dep.id}: up on ${dep.port}`)
+      if (dep.status !== 'ready') throw new UserError(`${name} needs ${dep.name}, which is not ready (porlocal logs ${dep.name})`)
+      this.log.info(`${name}: needs ${dep.name}, up on ${dep.port}`)
+      notes.push(...(dep.notes ?? []), `needs ${dep.name}: up on ${dep.port}`)
     }
     return notes
   }
@@ -258,9 +310,10 @@ export class Supervisor {
   async run(req: RunRequest, chain: string[] = []): Promise<Managed> {
     const ws = resolveWorkspace(req.cwd)
     registerProject(ws.main)
-    const label = workspaceLabel(ws)
-    const id = `${label}/${req.service}`
-    if (chain.includes(id)) throw new UserError(`needs cycle: ${[...chain, id].join(' -> ')}`)
+    const id = processId(ws.path, req.service)
+    const name = this.nameOf(ws.path, req.service)
+    const label = name.slice(0, -(req.service.length + 1))
+    if (chain.includes(id)) throw new UserError(`needs cycle: ${[...chain, id].map((x) => x.split('/').pop()).join(' -> ')}`)
     const cmd = req.cmd ?? ws.services[req.service]?.run
     if (!cmd) throw new UserError(`${label} declares no "${req.service}" with a run command (localDev.services): pass it after --`)
     const needed = await this.startNeeds(ws, req, chain)
@@ -279,7 +332,7 @@ export class Supervisor {
       for (const root of new Set(mine.map((z) => z.root))) {
         if (!isAlive(root)) continue
         killTree(root)
-        this.log.warn(`${id}: stopped PID ${root}, porlocal's own earlier run left orphan`)
+        this.log.warn(`${name}: stopped PID ${root}, porlocal's own earlier run left orphan`)
       }
       const freed = mine.flatMap((z) => z.ports)
       const until = Date.now() + 10_000
@@ -290,7 +343,7 @@ export class Supervisor {
       const names = leftOver.map((z) => `PID ${z.root} (${z.name}${z.ports.length ? `, port ${z.ports.join(' ')}` : ', not listening'}${z.orphan ? ', orphan' : ''})`).join('; ')
       const lost = this.find(id)?.adopted ? ' porlocal ran it before and lost track of it (a daemon restart, a watcher restart).' : ''
       const kill = [...new Set(leftOver.map((z) => z.root))].map((root) => `porlocal kill ${root}`).join(' && ')
-      throw new UserError(`${id}: already there outside porlocal: ${names}.${lost} Stop it with \`${kill}\` (its whole tree), then run again. If you did not start it yourself, ask the user first: it may be their own terminal's server`)
+      throw new UserError(`${name}: already there outside porlocal: ${names}.${lost} Stop it with \`${kill}\` (its whole tree), then run again. If you did not start it yourself, ask the user first: it may be their own terminal's server`)
     }
 
     const { port, moved, blocked } = await this.lease(ws, req.service, !req.keepPort)
@@ -310,7 +363,9 @@ export class Supervisor {
     }
 
     const expanded = expandCommand(cmd, ws, req.service, port, this.portOf, this.hostOf)
-    const logFile = join(LOGS_DIR, `${id.replace(/[\\/:@]/g, '_')}.log`)
+    // Readable, and one per checkout: two clones of a repo never share a log.
+    const hash = createHash('sha1').update(ws.path).digest('hex').slice(0, 6)
+    const logFile = join(LOGS_DIR, `${workspaceLabel(ws)}_${req.service}-${hash}.log`.replace(/[\\/:@]/g, '_'))
     const env = { ...req.env, ...injectedEnv(ws, values), PORT: String(port) }
     const fd = this.openLog(logFile, `\n--- ${new Date().toISOString()} porlocal: ${expanded} (port ${port})\n`)
     let child: ChildProcess
@@ -333,6 +388,7 @@ export class Supervisor {
       id,
       workspace: ws.path,
       label,
+      name,
       service: req.service,
       port,
       cmd: expanded,
@@ -347,7 +403,7 @@ export class Supervisor {
     this.state.processes = [...this.state.processes.filter((p) => p.id !== id), managed]
     this.children.set(id, child)
     this.requests.set(id, req)
-    this.log.info(`${id}: started PID ${child.pid} on ${port}, owner ${owner ? `${owner.name} (${owner.pid})` : 'none'}: ${expanded}`)
+    this.log.info(`${name}: started PID ${child.pid} on ${port}, owner ${owner ? `${owner.name} (${owner.pid})` : 'none'}: ${expanded}`)
     this.save()
 
     const exited = new Promise<number | null>((done) => child.on('exit', done))
@@ -358,7 +414,7 @@ export class Supervisor {
       if (managed.status === 'stopped' || (stop && code === 0)) return
       managed.status = 'exited'
       managed.exitCode = code
-      this.log.info(`${id}: exited (code ${code})`)
+      this.log.info(`${name}: exited (code ${code})`)
       this.save()
     })
 
@@ -370,10 +426,10 @@ export class Supervisor {
       const holder = stop ? null : portHolder(port)
       if (holder && !ancestry(processTable(), holder.pid).some((a) => a.pid === managed.pid) && holder.pid !== managed.pid) {
         this.stop(id, `port ${port} is held by PID ${holder.pid}, not by this process`)
-        this.log.warn(`${id}: ${managed.stopReason}`)
+        this.log.warn(`${name}: ${managed.stopReason}`)
       } else {
         managed.status = 'ready'
-        this.log.info(`${id}: listening on ${port}`)
+        this.log.info(`${name}: listening on ${port}`)
         this.save()
       }
     }
@@ -392,7 +448,7 @@ export class Supervisor {
         if (this.children.has(id)) killTree(p.pid)
         this.runStop(p)
       } else killTree(p.root ?? p.pid)
-      this.log.info(`${id}: stopped ${p.stopCmd ? `with ${p.stopCmd}` : `PID ${p.root ?? p.pid}`} (${reason})`)
+      this.log.info(`${p.name}: stopped ${p.stopCmd ? `with ${p.stopCmd}` : `PID ${p.root ?? p.pid}`} (${reason})`)
       this.save()
     }
     return p
@@ -403,9 +459,9 @@ export class Supervisor {
     try {
       const child = spawn(p.stopCmd!, { cwd: p.workspace, env: process.env, shell: true, windowsHide: true, stdio: ['ignore', fd, fd] })
       const done = new Promise<void>((resolve) => {
-        child.on('error', (err) => this.log.error(`${p.id}: stop command failed`, err))
+        child.on('error', (err) => this.log.error(`${p.name}: stop command failed`, err))
         child.on('close', (code) => {
-          if (code !== 0) this.log.warn(`${p.id}: stop command exited with code ${code} (porlocal logs ${p.id})`)
+          if (code !== 0) this.log.warn(`${p.name}: stop command exited with code ${code} (porlocal logs ${p.name})`)
           resolve()
         })
       })
@@ -421,7 +477,7 @@ export class Supervisor {
     const req = this.requests.get(id) ?? { cwd: p.workspace, service: p.service, callerPid: process.pid, ownerPid: p.owner?.pid ?? null, env: process.env as Record<string, string> }
     // A dead owner (why it was stopped, or a dashboard start long after) would stop the new process again at once.
     const ownerAlive = p.owner !== null && p.owner !== undefined && isAlive(p.owner.pid)
-    if (p.owner && !ownerAlive) this.log.info(`${id}: owner ${p.owner.name} (${p.owner.pid}) is gone, restarting without owner`)
+    if (p.owner && !ownerAlive) this.log.info(`${p.name}: owner ${p.owner.name} (${p.owner.pid}) is gone, restarting without owner`)
     this.stop(id, 'restart')
     await this.stopping.get(id)
     const until = Date.now() + 10_000
@@ -431,7 +487,7 @@ export class Supervisor {
 
   forget(id: string): void {
     const p = this.find(id)
-    if (p && (p.status === 'starting' || p.status === 'ready')) throw new UserError(`${id} is running: stop it first`)
+    if (p && (p.status === 'starting' || p.status === 'ready')) throw new UserError(`${p.name} is running: stop it first`)
     this.state.processes = this.state.processes.filter((x) => x.id !== id)
     this.save()
   }
@@ -458,7 +514,7 @@ export class Supervisor {
       }
       if (!p.ownerLostAt) {
         p.ownerLostAt = Date.now()
-        this.log.warn(`${p.id}: owner ${p.owner.name} (${p.owner.pid}) gone, stopping in ${p.graceMs / 1000}s`)
+        this.log.warn(`${p.name}: owner ${p.owner.name} (${p.owner.pid}) gone, stopping in ${p.graceMs / 1000}s`)
         changed = true
       } else if (Date.now() - p.ownerLostAt >= p.graceMs) {
         this.stop(p.id, `owner ${p.owner.name} (${p.owner.pid}) gone`)
@@ -471,7 +527,7 @@ export class Supervisor {
   private async checkStarted(p: Managed): Promise<void> {
     if ((await isFree(p.port)) || p.status !== 'starting') return
     p.status = 'ready'
-    this.log.info(`${p.id}: listening on ${p.port}`)
+    this.log.info(`${p.name}: listening on ${p.port}`)
     this.save()
   }
 
@@ -480,7 +536,7 @@ export class Supervisor {
     if (!(await isFree(p.port)) || p.status !== 'ready') return
     p.status = 'exited'
     p.exitCode = null
-    this.log.info(`${p.id}: nothing on ${p.port} any more`)
+    this.log.info(`${p.name}: nothing on ${p.port} any more`)
     this.save()
   }
 
@@ -490,7 +546,7 @@ export class Supervisor {
     if (!p) throw new UserError(`unknown process ${id}`)
     p.owner = null
     delete p.ownerLostAt
-    this.log.info(`${id}: no owner any more, runs until stopped`)
+    this.log.info(`${p.name}: no owner any more, runs until stopped`)
     this.save()
     return p
   }

@@ -19,8 +19,11 @@ export function projectPorts(state: State, table: Map<number, ProcInfo>, listeni
     if (pid === undefined) return null
     for (const p of ancestry(table, pid)) {
       const managed = byPid.get(p.pid)
-      if (managed) return { kind: 'porlocal', id: managed.id, pid }
-      if (isPorlocalProcess(p.cmd)) return { kind: 'porlocal', id: /[\\/]tray[\\/]/.test(p.cmd) ? 'tray' : 'daemon', pid }
+      if (managed) return { kind: 'porlocal', id: managed.id, name: managed.name ?? managed.id, pid }
+      if (isPorlocalProcess(p.cmd)) {
+        const self = /[\\/]tray[\\/]/.test(p.cmd) ? 'tray' : 'daemon'
+        return { kind: 'porlocal', id: self, name: self, pid }
+      }
     }
     const z = zombieByPid.get(pid)
     if (z) return { kind: 'zombie', pid, name: z.name, cmd: z.cmd, checkout: z.checkout }

@@ -8,7 +8,7 @@ import { DAEMON_LOG, DAEMON_URL, TRAY_LOG } from './paths.js'
 import { installHelper } from './hosts/helper.js'
 import { registerProject } from '@lxtzfr/wt'
 import { readMsysParents } from './procs.js'
-import { resolveWorkspace, workspaceLabel } from './workspace.js'
+import { processId, resolveWorkspace } from './workspace.js'
 import type { Lease, LocalNamesStatus, MachineResponse, Managed, ProjectPort, StateResponse, Zombie } from './api.js'
 import { processLabel, projectView, slotLabel, targetLabel } from './projectView.js'
 import { serviceUrl } from './urls.js'
@@ -65,10 +65,10 @@ function here() {
   return resolveWorkspace(process.cwd())
 }
 
-/** `api` -> `server-2/api` (this checkout); an id with a `/` is taken as is. */
+/** `api` -> this checkout's api; anything with a `/` (`veezbot/workspace/db`, a full id) the daemon resolves. */
 function toId(target: string | undefined): string {
   if (!target) fail('which service? (porlocal ls lists them)')
-  return target!.includes('/') ? target! : `${workspaceLabel(here())}/${target}`
+  return target!.includes('/') ? target! : processId(here().path, target!)
 }
 
 function defaultService(): string {
@@ -79,7 +79,7 @@ function defaultService(): string {
 
 function describe(p: Managed): string {
   const state = p.status === 'ready' ? 'ready' : p.status === 'starting' ? 'still starting (porlocal logs to follow)' : `${p.status}${p.exitCode != null ? ` (code ${p.exitCode})` : ''}`
-  const head = `${p.id} on ${p.url ?? `http://localhost:${p.port}`}${p.url && !p.url.includes('://localhost:') ? ` (port ${p.port})` : ''}: ${state}, PID ${p.pid}, owner ${p.owner ? `${p.owner.name} (${p.owner.pid})` : 'none'}`
+  const head = `${p.name} on ${p.url ?? `http://localhost:${p.port}`}${p.url && !p.url.includes('://localhost:') ? ` (port ${p.port})` : ''}: ${state}, PID ${p.pid}, owner ${p.owner ? `${p.owner.name} (${p.owner.pid})` : 'none'}`
   return [head, ...(p.notes ?? []).map((note) => `  ${note}`)].join('\n')
 }
 
@@ -207,7 +207,7 @@ async function main(): Promise<void> {
               r.hand?.length ? 'started by hand' : r.process ? r.process.status : 'not running',
               [
                 r.host && state.names.proxy.listening ? serviceUrl(state.names, r.host, 0) : '',
-                r.portState?.status === 'conflict' && r.portState.holder ? `port taken by ${r.portState.holder.kind === 'porlocal' ? r.portState.holder.id : `${r.portState.holder.name} ${r.portState.holder.pid}`}` : '',
+                r.portState?.status === 'conflict' && r.portState.holder ? `port taken by ${r.portState.holder.kind === 'porlocal' ? r.portState.holder.name : `${r.portState.holder.name} ${r.portState.holder.pid}`}` : '',
                 r.moved ? `moved from ${r.moved.port}` : '',
                 r.hand?.length ? `PID ${r.hand.map((z) => z.pid).join(', ')}${r.hand.some((z) => z.orphan) ? ', orphan' : ''}, $ ${r.hand[0]!.cmd}` : '',
                 r.process?.owner ? `owner ${r.process.owner.name} ${r.process.owner.pid}` : '',
@@ -233,9 +233,9 @@ async function main(): Promise<void> {
       if (args.flags.json) return console.log(JSON.stringify(state, null, 2))
       if (!state.processes.length) return console.log('nothing launched yet')
       printTable([
-        ['id', 'port', 'status', 'pid', 'owner', 'checkout'],
+        ['name', 'port', 'status', 'pid', 'owner', 'checkout'],
         ...state.processes.map((p) => [
-          p.id,
+          p.name,
           String(p.port),
           p.status + (p.ownerLostAt ? ' (owner gone)' : ''),
           String(p.pid),
@@ -257,7 +257,7 @@ async function main(): Promise<void> {
       const ports = sub ? all.filter((p) => p.port === Number(sub)) : all
       if (args.flags.json) return console.log(JSON.stringify(ports, null, 2))
       if (!ports.length) return console.log(sub ? `${sub} is no port of the known projects` : 'no project port yet (porlocal run / lease)')
-      const holder = (p: ProjectPort) => (!p.holder ? '-' : p.holder.kind === 'porlocal' ? `porlocal ${p.holder.id}` : `${p.holder.name} (PID ${p.holder.pid})`)
+      const holder = (p: ProjectPort) => (!p.holder ? '-' : p.holder.kind === 'porlocal' ? `porlocal ${p.holder.name}` : `${p.holder.name} (PID ${p.holder.pid})`)
       printTable([
         ['port', 'status', 'service', 'held by', 'command'],
         ...ports.map((p) => [

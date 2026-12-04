@@ -4,7 +4,7 @@ import { trayView } from '../src/tray/view.js'
 
 type Proc = StateResponse['processes'][number]
 const proc = (id: string, port: number, extra: Partial<Proc> = {}): Proc =>
-  ({ id, port, status: 'ready', owner: { pid: 7, name: 'claude.exe' }, graceMs: 30_000, ownerAlive: true, ...extra }) as Proc
+  ({ id, name: id, port, status: 'ready', owner: { pid: 7, name: 'claude.exe' }, graceMs: 30_000, ownerAlive: true, ...extra }) as Proc
 const names: StateResponse['names'] = { active: false, proxy: { port: 80, listening: false }, hosts: { helper: 'missing', inSync: false }, dashboard: null }
 const state = (processes: Proc[]): StateResponse => ({ processes, names, leases: [], bindings: [], devices: [], adb: true })
 const ids = (v: ReturnType<typeof trayView>) => v.items.map((i) => i.id || '-')

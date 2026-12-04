@@ -31,7 +31,7 @@ export function trayView(state: StateResponse | null, prev: StateResponse | null
       balloons: [],
     }
   }
-  const live = state.processes.filter((p) => running(p.status)).sort((a, b) => a.id.localeCompare(b.id))
+  const live = state.processes.filter((p) => running(p.status)).sort((a, b) => a.name.localeCompare(b.name))
   const failed = state.processes.filter((p) => p.status === 'exited' && typeof p.exitCode === 'number' && p.exitCode !== 0)
   const orphaned = live.filter((p) => p.ownerLostAt)
   const parts = [`${live.length} running`, failed.length && `${failed.length} exited`, orphaned.length && `${orphaned.length} owner gone`].filter(Boolean)
@@ -41,16 +41,16 @@ export function trayView(state: StateResponse | null, prev: StateResponse | null
   for (const p of state.processes) {
     const was = before.get(p.id)
     if (!was) continue
-    if (running(was.status) && p.status === 'exited') balloons.push({ title: `${p.id} exited`, text: `code ${p.exitCode ?? '?'}, port ${p.port}` })
+    if (running(was.status) && p.status === 'exited') balloons.push({ title: `${p.name} exited`, text: `code ${p.exitCode ?? '?'}, port ${p.port}` })
     if (p.ownerLostAt && !was.ownerLostAt && p.owner) {
-      balloons.push({ title: `${p.id}: owner gone`, text: `${p.owner.name} (${p.owner.pid}) closed: stops in ${Math.round(p.graceMs / 1000)} s unless kept` })
+      balloons.push({ title: `${p.name}: owner gone`, text: `${p.owner.name} (${p.owner.pid}) closed: stops in ${Math.round(p.graceMs / 1000)} s unless kept` })
     }
   }
 
   const services: TrayItem[] = live.map((p) => {
     const url = p.url ?? `http://localhost:${p.port}`
     const named = !url.startsWith('http://localhost:')
-    return { id: `open:${url}`, label: `${p.id}  ${named ? url.slice('http://'.length) : `:${p.port}`}${p.status === 'starting' ? ' (starting)' : ''}` }
+    return { id: `open:${url}`, label: `${p.name}  ${named ? url.slice('http://'.length) : `:${p.port}`}${p.status === 'starting' ? ' (starting)' : ''}` }
   })
   return {
     icon: failed.length || orphaned.length ? 'warn' : 'ok',

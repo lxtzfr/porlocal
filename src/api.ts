@@ -25,9 +25,13 @@ export interface Owner {
 export type Status = 'starting' | 'ready' | 'exited' | 'stopped'
 
 export interface Managed {
+  /** `<checkout path>#<service>` (`processId`): unique, stable; the API and the CLI take it, or `name`. */
   id: string
   workspace: string
+  /** The checkout's shortest unique path tail (`shortLabels`): `workspace`, `veezbot/workspace`. */
   label: string
+  /** What people read: `<label>/<service>`. */
+  name: string
   service: string
   port: number
   cmd: string
@@ -72,7 +76,7 @@ export interface Zombie {
 
 /** Who listens on a port: a process porlocal runs (its id), one of Outside porlocal (started by hand), any other app. */
 export type PortHolder =
-  | { kind: 'porlocal'; id: string; pid: number }
+  | { kind: 'porlocal'; id: string; name: string; pid: number }
   | { kind: 'zombie'; pid: number; name: string; cmd: string; checkout: string }
   | { kind: 'other'; pid: number; name: string; cmd: string }
 

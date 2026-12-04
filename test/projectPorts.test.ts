@@ -53,7 +53,7 @@ describe('projectPorts', () => {
   })
 
   it('names the holder and the service expecting the port', () => {
-    expect(at(3000).holder).toEqual({ kind: 'porlocal', id: 'web/web', pid: 51 })
+    expect(at(3000).holder).toEqual({ kind: 'porlocal', id: 'web/web', name: 'web/web', pid: 51 })
     expect(at(3001)).toMatchObject({ movedTo: 4100, expected: { service: 'api' }, holder: { kind: 'zombie', pid: 70 } })
     expect(at(3002).holder).toMatchObject({ kind: 'other', name: 'Docker.exe' })
     expect(at(3003).holder).toBeNull()

@@ -205,4 +205,31 @@ describe('supervisor', { timeout: 60_000 }, () => {
     killTree(byPort.pid)
     await until(() => isFree(p.port))
   })
+
+  it('two repos of the same folder name: two processes, two logs, each named by the shortest path that tells them apart', async () => {
+    const a = repo(join(root, 'orgA'), 'twin', { services: { svc: {} } })
+    const b = repo(join(root, 'orgB'), 'twin', { services: { svc: {} } })
+    const pa = await run(a, 'svc')
+    const pb = await run(b, 'svc')
+    expect(pa.status).toBe('ready')
+    expect(pb.status).toBe('ready')
+    expect(pa.id).not.toBe(pb.id)
+    expect(pa.logFile).not.toBe(pb.logFile)
+    expect(sup.find(pa.id)!.name).toBe('orgA/twin/svc')
+    expect(sup.find(pb.id)!.name).toBe('orgB/twin/svc')
+    // Both still tracked: the second run replaced nothing.
+    expect(sup.find(pa.id)!.status).toBe('ready')
+    expect(sup.find('orgB/twin/svc')!.id).toBe(pb.id)
+    expect(() => sup.find('twin/svc')).toThrow(/ambiguous/)
+
+    // Ids of an older state (`<folder>/<service>`) become the path ones.
+    const saved = JSON.parse(readFileSync(join(home, 'state.json'), 'utf-8'))
+    saved.processes.find((x: { id: string }) => x.id === pa.id).id = 'twin/svc'
+    writeFileSync(join(home, 'state.json'), JSON.stringify(saved))
+    expect(new Supervisor(silent).find(pa.id)).toMatchObject({ name: 'orgA/twin/svc', status: 'ready' })
+
+    sup.stop(pa.id)
+    sup.stop(pb.id)
+    await until(async () => (await isFree(pa.port)) && (await isFree(pb.port)))
+  })
 })

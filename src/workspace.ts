@@ -27,6 +27,27 @@ export function resolveWorkspace(cwd: string): Workspace {
 
 export const workspaceLabel = (ws: Pick<Workspace, 'name'>) => ws.name
 
+/** A process's identity: its checkout's full path and its service. Two clones, two repos of the same name: two ids. */
+export const processId = (path: string, service: string) => `${path}#${service}`
+
+/**
+ * Each path by its shortest tail that no other path ends with: `workspace`, then `veezbot/workspace` beside
+ * `TRASIM/workspace`, then `Git/veezbot/workspace` beside a second clone. Names for people; ids stay the paths.
+ */
+export function shortLabels(paths: Iterable<string>): Map<string, string> {
+  const unique = [...new Set(paths)]
+  const parts = new Map(unique.map((p) => [p, p.split('/').filter(Boolean)]))
+  const tail = (p: string, k: number) => parts.get(p)!.slice(-k).join('/')
+  const labels = new Map<string, string>()
+  for (const p of unique) {
+    const mine = parts.get(p)!
+    let k = 1
+    while (k < mine.length && unique.some((o) => o !== p && tail(o, k).toLowerCase() === tail(p, k).toLowerCase())) k++
+    labels.set(p, tail(p, k))
+  }
+  return labels
+}
+
 /** The checkout a `<repo>/<service>` (or same-repo `<service>`) reference points at from `ws`. */
 export function refTarget(ws: Workspace, ref: string): { workspace: string; service: string } {
   const target = wtRefTarget(ws, ref)
