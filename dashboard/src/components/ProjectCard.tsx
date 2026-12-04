@@ -38,7 +38,7 @@ export function ProjectCard({ p }: { p: Project }) {
     <Paper withBorder className="pcard" {...open}>
       <Group justify="space-between" wrap="nowrap">
         <Group gap={8} wrap="nowrap" miw={0}>
-          <Dot color={p.issues.length ? 'red' : p.running ? 'teal' : 'gray'} />
+          <Dot color={p.running ? 'teal' : 'gray'} />
           <Text fw={700} size="lg" truncate>{p.name}</Text>
         </Group>
         <IconChevronRight size={18} stroke={1.6} color="var(--mantine-color-dimmed)" />
@@ -46,7 +46,6 @@ export function ProjectCard({ p }: { p: Project }) {
       <Group gap="md" mt={2} mb={lines.length ? 'sm' : 0}>
         {p.total > 0 && <Text size="sm" c="dimmed">{p.running}/{p.total} running</Text>}
         {repos > 1 && <Text size="sm" c="dimmed">{plural(repos, 'repo')}</Text>}
-        {p.issues.length > 0 && <Text size="sm" c="red" fw={600}>{p.issues.length} to look at</Text>}
       </Group>
       {lines.length > 0 && (
         <Stack gap={0} className="pcard-services">

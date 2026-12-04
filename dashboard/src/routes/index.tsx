@@ -30,12 +30,12 @@ export function Waiting() {
   )
 }
 
-/** One card per project: what runs (its ports one click away) and what is wrong; the details are in its page. */
+/** One card per project: what runs (its ports one click away); the details are in its page. */
 function Home() {
   const { state, machine, projects } = useProjects()
   if (!state.data) return <Waiting />
-  const active = projects.filter((p) => p.running || p.issues.length)
-  const idle = projects.filter((p) => !p.running && !p.issues.length)
+  const active = projects.filter((p) => p.running)
+  const idle = projects.filter((p) => !p.running)
   return (
     <Stack gap="xl">
       {machine.isError && (

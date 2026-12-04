@@ -1,7 +1,7 @@
 import { ActionIcon, Anchor, Badge, Group, Menu, Stack, Text, Tooltip } from '@mantine/core'
 import { IconDots, IconFileText, IconPin, IconPlayerPlay, IconPlayerStop, IconRefresh, IconTrash } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
-import type { PortHolder, Zombie } from '../../../src/api'
+import type { Zombie } from '../../../src/api'
 import type { Proc, ServiceRow } from '../../../src/projectView'
 import { serviceUrl } from '../../../src/urls'
 import { useDaemonState, useProcessAction, useStartService, type ProcessAction } from '../api'
@@ -25,40 +25,35 @@ function Action({ label, children, color, onClick, loading }: { label: string; c
   )
 }
 
-const holderName = (h: PortHolder | null) => (!h ? 'nothing' : h.kind === 'porlocal' ? `porlocal ${h.id}` : `${h.name} (PID ${h.pid})`)
-
 function Port({ r }: { r: ServiceRow }) {
   const names = useDaemonState().data?.names
   if (r.port === null) return <Text size="sm" c="dimmed">—</Text>
-  const conflict = r.portState?.status === 'conflict' ? r.portState : undefined
   // A name only for what porlocal runs: the proxy never serves a server started by hand.
   const url = r.process?.url ?? (r.process ? serviceUrl(names, r.host, r.port) : `http://localhost:${r.port}`)
   return (
     <Group gap={6} wrap="nowrap" miw={0}>
       <ServiceLink url={url} port={r.port} />
-      {conflict && <Badge color="red" variant="light" size="xs" tt="none">taken by {holderName(conflict.holder)}</Badge>}
-      {r.moved && (
-        <Tooltip label={`Its declared port ${r.moved.port} is held by ${holderName(r.moved.holder)}`}>
-          <Badge color="yellow" variant="light" size="xs" tt="none">was {r.moved.port}</Badge>
-        </Tooltip>
-      )}
     </Group>
   )
 }
 
-/** The state in words (never colour alone), and the one detail worth seeing without hovering. */
+const Pill = ({ color, children }: { color: string; children: ReactNode }) => (
+  <Badge color={color} variant="light" size="sm" tt="none" fw={500}>{children}</Badge>
+)
+
+/** The state in words, in a pill (never colour alone), and the one detail worth seeing without hovering. */
 function Status({ r, now }: { r: ServiceRow; now: number }) {
   const p = r.process
-  if (r.hand?.length) return <Text size="sm" c="orange">by hand{r.hand.some((z) => z.orphan) ? ' · orphan' : ''}</Text>
-  if (!p) return <Text size="sm" c="dimmed">not started</Text>
+  if (r.hand?.length) return <Pill color="orange">by hand{r.hand.some((z) => z.orphan) ? ' · orphan' : ''}</Pill>
+  if (!p) return <Pill color="gray">not started</Pill>
   if (p.ownerLostAt && isRunning(p.status)) {
     const left = Math.max(0, Math.round((p.graceMs - (now - p.ownerLostAt)) / 1000))
-    return <Text size="sm" c="red" fw={600}>owner gone · stops in {left}s</Text>
+    return <Pill color="red">owner gone · stops in {left}s</Pill>
   }
-  if (p.status === 'exited') return <Text size="sm" c={p.exitCode ? 'red' : 'dimmed'}>exited{p.exitCode != null ? ` (${p.exitCode})` : ''}</Text>
+  if (p.status === 'exited') return <Pill color={p.exitCode ? 'red' : 'gray'}>exited{p.exitCode != null ? ` (${p.exitCode})` : ''}</Pill>
   return (
     <Group gap={4} wrap="nowrap">
-      <Text size="sm" c={isRunning(p.status) ? undefined : 'dimmed'}>{p.status}</Text>
+      <Pill color={p.status === 'ready' ? 'teal' : p.status === 'starting' ? 'yellow' : 'gray'}>{p.status}</Pill>
       {isRunning(p.status) && !p.owner && (
         <Tooltip label="Kept: outlives whoever started it">
           <IconPin size={14} stroke={1.8} color="var(--mantine-color-dimmed)" />

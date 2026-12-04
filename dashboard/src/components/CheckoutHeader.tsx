@@ -38,11 +38,11 @@ function LinkChip({ l, ctx }: { l: CheckoutLink; ctx: Ctx }) {
   const outside = groupOf(ctx.all, l.workspace)
   const leaves = outside && outside.id !== ctx.group.group.id
   const hover = useHighlighter({ workspace: l.workspace, service: l.service })
-  const tip = l.status === 'stale' ? `.env.local has ${l.written ?? 'nothing'}, should be ${l.expected}: the rewrite button of its checkout fixes it` : LINK[l.status].tip
+  const tip = l.status === 'stale' ? `.env.local has ${l.written ?? 'nothing'}, should be ${l.expected}: the rewrite button of its checkout fixes it` : `${LINK[l.status].tip}${l.port ? ` (port ${l.port})` : ''}`
   return (
     <Tooltip label={leaves ? `${tip}. Points out of this group, at ${outside.label}: wanted, or a missing wt link?` : tip} multiline maw={420}>
       <Badge {...hover} style={{ cursor: 'default' }} size="sm" color={l.status === 'ok' && leaves ? 'yellow' : LINK[l.status].color} variant={l.status === 'ok' && !leaves ? 'default' : 'light'} leftSection={<IconArrowRight size={12} />} tt="none" fw={500}>
-        {l.key} → {targetLabel(ctx.views, l.workspace, l.service)}{l.port ? ` :${l.port}` : ''}{l.status !== 'ok' ? ` · ${l.status}` : ''}
+        {l.key} → {targetLabel(ctx.views, l.workspace, l.service)}
       </Badge>
     </Tooltip>
   )
@@ -54,12 +54,12 @@ type UsedBy = Checkout['usedBy'][number]
 function UsedByChip({ uses }: { uses: UsedBy[] }) {
   const u = uses[0]!
   const hover = useHighlighter({ workspace: u.workspace })
-  const bad = uses.find((x) => x.status !== 'ok')
+  const bad = uses.find((x) => x.status === 'stale' || x.status === 'unresolved')
   const status = bad?.status ?? 'ok'
   return (
     <Tooltip label={<Stack gap={2}>{uses.map((x) => <Text key={x.key} size="xs">{x.key}: {LINK[x.status].tip}</Text>)}</Stack>} multiline maw={420}>
       <Badge {...hover} style={{ cursor: 'default' }} size="sm" color={LINK[status].color} variant={status === 'ok' ? 'default' : 'light'} leftSection={<IconArrowLeft size={12} />} tt="none" fw={500}>
-        used by {u.label}{status !== 'ok' ? ` · ${status}` : ''}
+        used by {u.label}
       </Badge>
     </Tooltip>
   )
@@ -96,12 +96,24 @@ export function CheckoutTools({ c }: { c: Checkout }) {
   )
 }
 
+/** Whether a checkout lies outside this group (its env points out of the workspace). */
+const outsideOf = (ctx: Ctx, workspace: string) => {
+  const g = groupOf(ctx.all, workspace)
+  return !!g && g.id !== ctx.group.group.id
+}
+
+/** Only the links worth a look: broken, or live and pointing out of the group. A target not started is left out, like the ordinary ones. */
 export function Links({ c, ctx }: { c: Checkout; ctx: Ctx }) {
-  if (!c.uses.length && !c.usedBy.length) return null
+  const worth = (s: LinkStatus, workspace: string) => s === 'stale' || s === 'unresolved' || (s === 'ok' && outsideOf(ctx, workspace))
+  const uses = c.uses.filter((l) => worth(l.status, l.workspace))
+  const users = [...new Set(c.usedBy.map((u) => u.workspace))]
+    .map((w) => c.usedBy.filter((u) => u.workspace === w))
+    .filter((us) => us.some((u) => worth(u.status, u.workspace)))
+  if (!uses.length && !users.length) return null
   return (
     <Group gap={6}>
-      {c.uses.map((l) => <LinkChip key={l.key + l.service} l={l} ctx={ctx} />)}
-      {[...new Set(c.usedBy.map((u) => u.workspace))].map((w) => <UsedByChip key={w} uses={c.usedBy.filter((u) => u.workspace === w)} />)}
+      {uses.map((l) => <LinkChip key={l.key + l.service} l={l} ctx={ctx} />)}
+      {users.map((us) => <UsedByChip key={us[0]!.workspace} uses={us} />)}
     </Group>
   )
 }

@@ -1,6 +1,6 @@
 import { projectView, type GroupView } from '../../src/projectView'
 import { useDaemonState, useMachine } from './api'
-import { groupCounts, groupIssues, type Issue } from './health'
+import { groupCounts } from './health'
 
 /** What the home page shows a card for: an org with a workspace repo (all its repos), or else one group. */
 export interface Project {
@@ -11,7 +11,6 @@ export interface Project {
   groups: GroupView[]
   running: number
   total: number
-  issues: Issue[]
 }
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
@@ -40,12 +39,10 @@ export function toProjects(groups: GroupView[]): Project[] {
       groups: sorted,
       running: counts.reduce((n, c) => n + c.running, 0),
       total: counts.reduce((n, c) => n + c.total, 0),
-      issues: gs.flatMap(groupIssues),
     }
   })
-  // What runs first, then what has something to look at, then the rest by name.
-  const rank = (p: Project) => (p.running ? 0 : p.issues.length ? 1 : 2)
-  return list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+  // What runs first, then the rest by name.
+  return list.sort((a, b) => Number(b.running > 0) - Number(a.running > 0) || a.name.localeCompare(b.name))
 }
 
 /** The daemon's pushed state, as projects. */

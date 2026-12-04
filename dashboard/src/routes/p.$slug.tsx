@@ -2,7 +2,6 @@ import { Anchor, Group, Stack, Text, Title } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { Attention } from '../components/Attention'
 import { GroupCard } from '../components/GroupCard'
 import { LogDrawer } from '../components/LogDrawer'
 import { HighlightProvider, useFlash } from '../highlight'
@@ -32,7 +31,7 @@ const Back = () => (
   </Anchor>
 )
 
-/** A project in full: what needs a look, then each of its groups of repos, service by service. */
+/** A project in full: each of its groups of repos, service by service. */
 function ProjectPage() {
   const { slug } = Route.useParams()
   const { focus } = Route.useSearch()
@@ -57,7 +56,6 @@ function ProjectPage() {
           <Title order={2}>{p.name}</Title>
           {p.total > 0 && <Text c="dimmed">{p.running}/{p.total} running</Text>}
         </Group>
-        <Attention issues={p.issues} />
         {p.groups.map((g) => <GroupCard key={g.group.id} group={g} all={groups} prefix={p.prefix} onLogs={setLogId} />)}
       </Stack>
       <LogDrawer id={logId} onClose={() => setLogId(null)} />
