@@ -64,5 +64,7 @@
       "DASHBOARD_PORT": "{port:dashboard}"
     }
   },
-  "dependencies": {}
+  "dependencies": {
+    "@lxtzfr/wt": "github:lxtzfr/wt#v2.2.0"
+  }
 }
