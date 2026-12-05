@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -231,5 +231,22 @@ describe('supervisor', { timeout: 60_000 }, () => {
     sup.stop(pa.id)
     sup.stop(pb.id)
     await until(async () => (await isFree(pa.port)) && (await isFree(pb.port)))
+  })
+
+  it('forgets the leases of a removed checkout, never one with a process running', async () => {
+    const gone = repo(join(root, 'wt'), 'removed', { services: { svc: {} } })
+    const { port } = await sup.lease(resolveWorkspace(gone), 'svc')
+    const path = normalize(gone)
+    // A process record still running in a vanished folder (its tree outlives it on Linux): its lease stays.
+    const busy = join(root, 'wt', 'busy')
+    sup.state.leases.push({ workspace: busy, service: 'svc', port: port + 1 })
+    sup.state.processes.push({ ...sup.state.processes[0]!, id: `${busy}/svc`, workspace: busy, service: 'svc', status: 'ready' })
+    rmSync(gone, { recursive: true, force: true })
+
+    expect(sup.releaseGone().map((l) => l.workspace)).toEqual([path])
+    expect(sup.leaseOf(path, 'svc')).toBeUndefined()
+    expect(sup.leaseOf(busy, 'svc')).toBeDefined()
+    sup.state.processes = sup.state.processes.filter((p) => p.workspace !== busy)
+    expect(sup.releaseGone().map((l) => l.workspace)).toEqual([busy])
   })
 })

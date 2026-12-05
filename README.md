@@ -11,7 +11,8 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
 ## Features
 
 - **Ports**: each service gets its declared port when free, another one when not (said, never silently), and every
-  `.env.local` reading it is rewritten; `porlocal ports` shows who holds each port.
+  `.env.local` reading it is rewritten; `porlocal ports` shows who holds each port. A removed checkout's ports are
+  released on their own.
 - **Local names**: every HTTP service of a known checkout is also `http://<name>` with no port
   (`http://web-2.acme.localhost`, named by wt), served by the daemon's proxy on `127.0.0.1:80` wherever its port moved,
   WebSocket included; the dashboard is `http://porlocal.localhost`. `porlocal hosts install` (once, one Windows prompt)

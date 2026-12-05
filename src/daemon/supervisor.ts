@@ -59,6 +59,7 @@ export class Supervisor {
         p.exitCode = null
       }
     }
+    this.releaseGone()
     this.save()
     setInterval(() => this.watch(), 2000).unref()
   }
@@ -228,6 +229,13 @@ export class Supervisor {
     this.save()
     if (lease) this.log.info(`released ${workspace}/${service} (${lease.port})`)
     return lease
+  }
+
+  /** The leases of checkouts whose folder is gone (a removed worktree), never one with a process running: released. */
+  releaseGone(): Lease[] {
+    const gone = this.state.leases.filter((l) => !existsSync(l.workspace) && !this.running(l.workspace, l.service))
+    for (const l of gone) this.release(l.workspace, l.service)
+    return gone
   }
 
   /** Rewrites `.env.local` of `ws`; returns the values (also injected into the process). */
@@ -520,6 +528,7 @@ export class Supervisor {
         this.stop(p.id, `owner ${p.owner.name} (${p.owner.pid}) gone`)
       }
     }
+    this.releaseGone()
     if (changed) this.save()
   }
 
