@@ -9,6 +9,7 @@ import { openUrl } from '../my-stack/daemon/proc.mjs'
 import { traySupported } from '../my-stack/daemon/tray.mjs'
 import { ANCHOR, COLORS, serviceUrlOf, trayView } from '../tray/view.js'
 import { Adb } from './adb.js'
+import { linkClaudeSkill } from './claudeSkill.js'
 import { LocalNames } from './localNames.js'
 import { seedProjects } from './projects.js'
 import { startServer } from './server.js'
@@ -27,6 +28,8 @@ const { server, followState } = startServer(sup, adb, names, log)
 server.on('listening', () => {
   // Only once this daemon owns its port: a second one exiting must not have touched port 80 or the env.
   if (!daemon.dev) names.start()
+  // A dev instance's checkout is a worktree: linking it would point every session at a folder soon gone.
+  if (!daemon.dev) linkClaudeSkill(log)
   // Announced in the registry, stopped by /api/shutdown, signals and the tray, uncaught errors logged; its tray icon.
   // Launched processes outlive the daemon on purpose (re-adopted on its next start): stopping it is not stopping them.
   daemon.ready({

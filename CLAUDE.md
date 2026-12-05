@@ -35,6 +35,8 @@ same `.env.local` block `git-slot env` writes. The slot layout, links, services 
   (a slot's `free` / `done`: the repo's own `pnpm git-slot` (`pnpm wt` before v5), run in its main checkout; a repo without either script: none), `state.ts` (`~/.porlocal/state.json`, the services' logs in `~/.porlocal/logs/`).
   Local daemons announced in `~/.porlocal/daemons/` (`listDaemons()`, this one too) are neither zombies nor port conflicts;
   `localDaemons.ts` probes their health in the background (never in the machine snapshot, which only reads the last result).
+- `skills/porlocal/SKILL.md`: the Claude Code skill, linked into `~/.claude/skills` by the installed daemon
+  (`daemon/claudeSkill.ts`): a change to a command or to how services are declared updates it in the same commit.
 - `src/tray/view.ts`: what the daemon's tray shows (anchor glyph, colours, status, the services' items, balloons) on
   top of the module's base menu; the daemon's `main.ts` feeds it the state in process.
 - `src/hosts/`: the hosts helper (`porlocal hosts install`): a PowerShell script copied under Program Files, run as

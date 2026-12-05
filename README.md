@@ -79,6 +79,10 @@ Do not add a `porlocal` script to a project's `package.json`: the tool is option
 
 ## Daily use
 
+With Claude Code installed, the daemon links its skill (`skills/porlocal/`) into `~/.claude/skills`: every session on
+the machine then starts dev servers with `porlocal run`, reads `porlocal status` and never kills one by hand.
+
+
 `porlocal logs <service> -f`, `porlocal stop|restart <service>`, `porlocal dashboard`, `porlocal daemon autostart on`
 (daemon and tray icon at login). A service stops when the terminal, IDE or Claude Code session that started it ends
 (30 s grace); `porlocal keep <service>` detaches it from its owner.
