@@ -39,7 +39,7 @@ function LinkChip({ l, ctx }: { l: CheckoutLink; ctx: Ctx }) {
   const hover = useHighlighter({ workspace: l.workspace, service: l.service })
   const tip = l.status === 'stale' ? `.env.local has ${l.written ?? 'nothing'}, should be ${l.expected}: the rewrite button of its checkout fixes it` : `${LINK[l.status].tip}${l.port ? ` (port ${l.port})` : ''}`
   return (
-    <Tooltip label={leaves ? `${tip}. Points out of this group, at ${outside.label}: wanted, or a missing wt link?` : tip} multiline maw={420}>
+    <Tooltip label={leaves ? `${tip}. Points out of this group, at ${outside.label}: wanted, or a missing git-slot link?` : tip} multiline maw={420}>
       <Badge {...hover} style={{ cursor: 'default' }} size="sm" color={l.status === 'ok' && leaves ? 'yellow' : LINK[l.status].color} variant={l.status === 'ok' && !leaves ? 'default' : 'light'} leftSection={<IconArrowRight size={12} />} tt="none" fw={500}>
         {l.key} → {targetLabel(ctx.views, l.workspace, l.service)}
       </Badge>

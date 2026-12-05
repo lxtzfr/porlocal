@@ -17,7 +17,7 @@ import { findZombies } from './zombies.js'
 import { projectPorts } from './projectPorts.js'
 import { cachedWorkspaces, checkouts } from './checkouts.js'
 import { projectGroups } from './projectGroups.js'
-import { runWt } from './wtActions.js'
+import { runSlotCommand } from './slotActions.js'
 import { LocalDaemons } from './localDaemons.js'
 
 function readBody(req: IncomingMessage): Promise<any> {
@@ -144,7 +144,7 @@ export function startServer(sup: Supervisor, adb: Adb, names: LocalNames, log: L
       if (!ws.services[body.service]?.run) throw new UserError(`${ws.name} declares no "${body.service}" with a run command`)
       return sup.run({ cwd: ws.path, service: body.service, callerPid: process.pid, ownerPid: null, env: {} }).then(withUrl)
     },
-    'POST /api/checkout/wt': (body) => runWt(knownCheckout(body.path), body.command, log),
+    'POST /api/checkout/slot': (body) => runSlotCommand(knownCheckout(body.path), body.command, log),
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {

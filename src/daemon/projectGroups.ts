@@ -31,7 +31,7 @@ const slotPart = (c: Checkout) => (c.free ? 'free slots' : c.slot === 1 ? 'main'
 
 /**
  * The checkouts linked together (by their env, either way) form a group: the main checkouts of a project, the slots of
- * a ticket over several repos, a solo repo. From the links, not the slot numbers: `wt link` can tie `web-2` to `server-3`.
+ * a ticket over several repos, a solo repo. From the links, not the slot numbers: `git-slot link` can tie `web-2` to `server-3`.
  * A free slot joins no ticket through its links back to the main checkouts: a project's free slots form one group.
  */
 export function projectGroups(checkouts: Checkout[], mainOf: (path: string) => string): ProjectGroup[] {

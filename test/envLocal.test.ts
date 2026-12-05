@@ -18,7 +18,7 @@ function layout() {
 }
 
 describe('block', () => {
-  it('keeps hand-written lines below the block and the wt markers', () => {
+  it('keeps hand-written lines below the block and the git-slot markers', () => {
     const dir = mkdtempSync(join(tmpdir(), 'porlocal-'))
     writeFileSync(join(dir, '.env.local'), `${START}\nPORT=3000\n# local services: end\nMANUAL=1\n`)
     expect(readBlock(dir)).toEqual({ PORT: '3000' })
@@ -28,7 +28,7 @@ describe('block', () => {
 })
 
 describe('workspace + env', () => {
-  it('slot ports follow wt (+10 per slot), links pick the sibling checkout, database keeps wt value', () => {
+  it('slot ports follow git-slot (+10 per slot), links pick the sibling checkout, database keeps git-slot value', () => {
     const { server2, web } = layout()
     const s2 = resolveWorkspace(server2)
     expect(s2.n).toBe(2)
@@ -59,7 +59,7 @@ VITE_API_URL=http://other:3001
     expect(expandCommand('vite --port {port} --api {url:server/api}', w, 'web', 4100, portOf)).toBe('vite --port 4100 --api http://localhost:3001')
   })
 
-  it('renders {url:...} with the host names of wt when they are served, {port:...} unchanged', () => {
+  it('renders {url:...} with the host names of git-slot when they are served, {port:...} unchanged', () => {
     const { server, web } = layout()
     const w = resolveWorkspace(web)
     const portOf = (ws: string, s: string) => preferredPort(resolveWorkspace(ws), s)

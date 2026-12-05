@@ -42,7 +42,7 @@ const processes = [
   proc('C:/dev/blog', 'blog', 'web', 3000, 'pnpm dev', 48 * min),
   proc('C:/dev/notes', 'notes', 'docs', 4500, 'pnpm docs:dev', 2 * 24 * 60 * min, { status: 'stopped', stopReason: 'stopped by request', owner: null }),
 ]
-// Local names (wt's): the databases are `"http": false`, so they keep their port.
+// Local names (git-slot's): the databases are `"http": false`, so they keep their port.
 const host = (label, owner) => `${label}.${owner}.localhost`
 const hostOf = { api: host('api', 'acme'), web: host('web', 'acme'), mobile: host('mobile', 'acme'), 'api-2': host('api-2', 'acme'), 'web-2': host('web-2', 'acme'), blog: host('blog', 'you'), notes: host('notes', 'you') }
 for (const p of processes) p.url = hostOf[p.label] ? `http://${hostOf[p.label]}` : `http://localhost:${p.port}`

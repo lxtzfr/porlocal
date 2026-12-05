@@ -1,13 +1,13 @@
-// `.env.local` block as wt writes it, filled with the ports porlocal leased instead of the declared ones, and its
+// `.env.local` block as git-slot writes it, filled with the ports porlocal leased instead of the declared ones, and its
 // `{url:...}` with the services' host names when porlocal serves them (`hostOf`). What it can't resolve
 // (`{database:...}` without the main `.env`, a target with no port) keeps the block's current value.
 
 import { join } from 'node:path'
-import { envRefs as wtEnvRefs, LOCAL_ENV, readBlock, readEnv, refTarget as wtRefTarget, resolveEnv as wtResolveEnv, writeBlock, type Target } from '@lxtzfr/wt'
+import { envRefs as wtEnvRefs, LOCAL_ENV, readBlock, readEnv, refTarget as wtRefTarget, resolveEnv as wtResolveEnv, writeBlock, type Target } from '@lxtzfr/git-slot'
 import { targetOf, type HostOf } from './hostNames.js'
 import { refTarget, type Workspace } from './workspace.js'
 
-export { LOCAL_ENV, readBlock, writeBlock } from '@lxtzfr/wt'
+export { LOCAL_ENV, readBlock, writeBlock } from '@lxtzfr/git-slot'
 
 export type PortOf = (workspace: string, service: string) => number | undefined
 

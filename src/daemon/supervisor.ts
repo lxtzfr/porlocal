@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { registerProject } from '@lxtzfr/wt'
+import { registerProject } from '@lxtzfr/git-slot'
 import { dependsOn, expandCommand, injectedEnv, readBlock, resolveEnv, writeBlock, type PortOf } from '../envLocal.js'
 import type { HostOf } from '../hostNames.js'
 import type { Logger } from '../log.js'
@@ -190,7 +190,7 @@ export class Supervisor {
   }
 
   /**
-   * The workspace + service's port: its declared one (`wt`'s) whenever free, else the one it holds, else a dynamic
+   * The workspace + service's port: its declared one (`git-slot`'s) whenever free, else the one it holds, else a dynamic
    * one. Never silent: `blocked` says why it is not on its declared port; the caller rewrites what reads it.
    */
   async lease(ws: Workspace, service: string, newPort = false): Promise<{ port: number; moved: boolean; blocked?: string }> {

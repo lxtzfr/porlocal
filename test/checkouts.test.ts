@@ -20,7 +20,7 @@ const web = dir('web')
 const web2 = normalize(join(root + '.wt', 'web-2'))
 mkdirSync(web2, { recursive: true })
 const admin = dir('admin')
-// A free slot (detached, wt freed it): points at the main server, listed only for what runs there.
+// A free slot (detached, git-slot freed it): points at the main server, listed only for what runs there.
 const server3 = normalize(join(root + '.wt', 'server-3'))
 mkdirSync(server3, { recursive: true })
 const server3Git = dir('server', '.git', 'worktrees', 'server-3')

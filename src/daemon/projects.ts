@@ -1,10 +1,10 @@
-import { listProjects, listWorktrees, registerProject } from '@lxtzfr/wt'
+import { listProjects, listWorktrees, registerProject } from '@lxtzfr/git-slot'
 import type { State } from '../api.js'
 import { resolveWorkspace } from '../workspace.js'
 
 /**
  * Every git worktree (main checkout, slots free or on a ticket, ones outside the slot layout) of every project in the
- * user's wt map. Memoised: it spawns git per project and the machine view is read every 5 s.
+ * user's git-slot map. Memoised: it spawns git per project and the machine view is read every 5 s.
  */
 export function cachedWorktrees(ttlMs = 30_000): () => string[] {
   let cache: { paths: string[]; at: number } | null = null

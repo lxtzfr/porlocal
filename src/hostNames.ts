@@ -1,13 +1,13 @@
-// Local host names (`web-2.veezbot.localhost`): wt names them (`serviceHost`), porlocal serves them (its proxy) and
+// Local host names (`web-2.veezbot.localhost`): git-slot names them (`serviceHost`), porlocal serves them (its proxy) and
 // makes non-browser clients resolve them (the hosts file). Never named here.
 
-import { serviceHost, type HostOf, type Target } from '@lxtzfr/wt'
+import { serviceHost, type HostOf, type Target } from '@lxtzfr/git-slot'
 import type { Workspace } from './workspace.js'
 
 export type { HostOf }
 export { withProxyPort } from './urls.js'
 
-/** The dashboard's own name: one label before `localhost`, so it can never be a wt name (2+ labels). */
+/** The dashboard's own name: one label before `localhost`, so it can never be a git-slot name (2+ labels). */
 export const DAEMON_HOST = 'porlocal.localhost'
 
 export const targetOf = (ws: Workspace, service: string): Target => ({ path: ws.path, main: ws.main, repo: ws.repo, n: ws.n, service })

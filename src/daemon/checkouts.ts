@@ -4,7 +4,7 @@ import { envRefs, readBlock, resolveEnv } from '../envLocal.js'
 import { currentBranch, detachedHead, issueUrl, remoteOf, remoteWebUrl } from '../gitInfo.js'
 import { preferredPort, siblingCheckouts, workspaceLabel, type Workspace } from '../workspace.js'
 import type { HostOf } from '../hostNames.js'
-import { hasSlotActions } from './wtActions.js'
+import { hasSlotActions } from './slotActions.js'
 
 export interface CheckoutsInput {
   state: State
@@ -12,7 +12,7 @@ export interface CheckoutsInput {
   listening: Set<number>
   /** A (cached) `resolveWorkspace`: each call spawns git. */
   workspace: (path: string) => Workspace
-  /** Every worktree of the projects in wt's user map: shown whether anything runs there or not. */
+  /** Every worktree of the projects in git-slot's user map: shown whether anything runs there or not. */
   worktrees?: () => string[]
   /** A service's local host name (`LocalNames`). */
   hostFor?: (ws: Workspace, service: string) => string | undefined
@@ -90,7 +90,7 @@ export function checkouts({ state, zombies, listening, workspace, worktrees = ()
   return list.sort((a, b) => a.repo.localeCompare(b.repo) || (a.slot ?? 99) - (b.slot ?? 99) || a.path.localeCompare(b.path))
 }
 
-/** `resolveWorkspace` memoised for `ttlMs`: env, services and `wt link` change rarely, the machine is read every 5 s. */
+/** `resolveWorkspace` memoised for `ttlMs`: env, services and `git-slot link` change rarely, the machine is read every 5 s. */
 export function cachedWorkspaces(resolve: (path: string) => Workspace, ttlMs = 30_000) {
   const cache = new Map<string, { ws: Workspace; at: number }>()
   return (path: string): Workspace => {

@@ -4,7 +4,7 @@ import { IconDots, IconGitMerge, IconPlayerEject, IconRefresh } from '@tabler/ic
 import type { Checkout } from '../../../src/api'
 import { useCheckoutAction, type CheckoutAction } from '../api'
 
-/** A stale link's fix, and a slot's end of ticket (its repo's `pnpm wt`), each after a confirmation when it moves git. */
+/** A stale link's fix, and a slot's end of ticket (its repo's `pnpm git-slot`), each after a confirmation when it moves git. */
 export function CheckoutActions({ c }: { c: Checkout }) {
   const action = useCheckoutAction()
   const run = (a: CheckoutAction) => action.mutate({ action: a, path: c.path, label: c.label })
@@ -14,7 +14,7 @@ export function CheckoutActions({ c }: { c: Checkout }) {
       title,
       children: (
         <Text size="sm">
-          {what} Runs <Code>pnpm wt {a} {c.label}</Code> in the main checkout.
+          {what} Runs <Code>pnpm git-slot {a} {c.label}</Code> in the main checkout.
         </Text>
       ),
       labels: { confirm: title, cancel: 'Cancel' },

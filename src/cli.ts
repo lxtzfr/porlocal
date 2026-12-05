@@ -6,7 +6,7 @@ import { DAEMON_COMMANDS, runDaemonCommand } from './my-stack/daemon/command.mjs
 import { DaemonError } from './my-stack/daemon/daemon.mjs'
 import { openUrl } from './my-stack/daemon/proc.mjs'
 import { installHelper } from './hosts/helper.js'
-import { registerProject } from '@lxtzfr/wt'
+import { registerProject } from '@lxtzfr/git-slot'
 import { readMsysParents } from './procs.js'
 import { processId, resolveWorkspace } from './workspace.js'
 import type { Lease, LocalNamesStatus, MachineResponse, Managed, PortHolder, ProjectPort, StateResponse, Zombie } from './api.js'
@@ -22,7 +22,7 @@ const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports
   porlocal stop|restart|keep|forget <service|id>      keep: no owner any more (runs until stopped)
   porlocal logs <service|id> [-f] [-n <lines>]
   porlocal ports [<port>] [--json]     the projects' ports: ok, free, moved, started by hand, taken by another app
-  porlocal register [<dir>...]         add the repos to wt's map of projects (run and lease do it by themselves)
+  porlocal register [<dir>...]         add the repos to git-slot's map of projects (run and lease do it by themselves)
   porlocal zombies [--json] | kill <pid>  dev processes of these checkouts not run by porlocal (a pnpm dev by hand, left over)
   porlocal lease <service> [--new-port] | release <service>
   porlocal device bind <service|repo/service> --port <device port> [--device <serial>]

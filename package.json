@@ -48,7 +48,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "@lxtzfr/wt",
+      "@lxtzfr/git-slot",
       "esbuild"
     ]
   },
@@ -67,6 +67,6 @@
     }
   },
   "dependencies": {
-    "@lxtzfr/wt": "github:lxtzfr/wt#v2.3.0"
+    "@lxtzfr/git-slot": "github:lxtzfr/git-slot#v5.0.0"
   }
 }

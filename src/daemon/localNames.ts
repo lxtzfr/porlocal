@@ -1,5 +1,5 @@
 // The local host names, end to end: which name routes to which service (the known checkouts' HTTP services, named
-// by wt), the proxy serving them, the hosts helper keeping the hosts file's block in step, and the switch of
+// by git-slot), the proxy serving them, the hosts helper keeping the hosts file's block in step, and the switch of
 // `.env.local` to the names once both are in place (back to ports when either goes).
 
 import type { LocalNamesStatus } from '../api.js'
@@ -97,7 +97,7 @@ export class LocalNames implements ProxyRoutes {
     return [DAEMON_HOST, ...this.byHost.keys()].map((host) => this.lookup(host)!)
   }
 
-  /** A service's name (wt's), if it is declared with a port and not `"http": false`. */
+  /** A service's name (git-slot's), if it is declared with a port and not `"http": false`. */
   readonly nameOf = (ws: Workspace, service: string): string | undefined => {
     const decl = ws.services[service]
     return decl?.port && decl.http !== false ? this.hostOf(targetOf(ws, service)) : undefined

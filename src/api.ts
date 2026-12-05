@@ -5,7 +5,7 @@ export interface Lease {
   workspace: string
   service: string
   port: number
-  /** The port `wt` would give it; differs when that one was taken. */
+  /** The port git-slot would give it; differs when that one was taken. */
   preferred?: number
 }
 
@@ -132,9 +132,9 @@ export interface Checkout {
   repo: string
   /** 1 = the main checkout, n = slot n, null = a checkout outside the slot layout. */
   slot: number | null
-  /** A slot on no branch (wt freed it): no ticket; a project's free slots form one group. */
+  /** A slot on no branch (git-slot freed it): no ticket; a project's free slots form one group. */
   free: boolean
-  /** A slot whose repo runs wt: it can be freed or merged from the dashboard. */
+  /** A slot whose repo runs git-slot: it can be freed or merged from the dashboard. */
   slotActions: boolean
   label: string
   /** `origin` as `lxtzfr/website` and its web page; null without one (or a host not served over https). */
@@ -152,7 +152,7 @@ export interface Checkout {
 export interface ProjectGroup {
   id: string
   /**
-   * workspace: an umbrella project, its repos are sub-folders of a workspace repo (my-stack's `wt new --repos`);
+   * workspace: an umbrella project, its repos are sub-folders of a workspace repo (my-stack's `git-slot new --repos`);
    * solo: one repo on its own; linked: repos linked together without a workspace repo.
    */
   kind: 'workspace' | 'solo' | 'linked'

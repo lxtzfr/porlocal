@@ -25,7 +25,7 @@ export function toSections(groups: GroupView[]): Section[] {
   for (const group of groups) {
     for (const view of group.checkouts) {
       const slot = view.checkout.slot
-      const key = slot === null ? `wt:${view.checkout.path}` : `slot:${slot}`
+      const key = slot === null ? `main:${view.checkout.path}` : `slot:${slot}`
       const s = byKey.get(key) ?? { key, slot, checkouts: [] }
       s.checkouts.push({ view, group })
       byKey.set(key, s)

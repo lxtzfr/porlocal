@@ -1,15 +1,15 @@
-// A workspace = one checkout as wt (`@lxtzfr/wt`) sees it: a repo's main checkout (n = 1) or one of its slots, with
+// A workspace = one checkout as git-slot (`@lxtzfr/git-slot`) sees it: a repo's main checkout (n = 1) or one of its slots, with
 // its declared services and env templates (package.json `localDev`). A repo without them still works with
 // `porlocal run <name> -- <cmd>`.
 
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { declaredPort, projectConfig, normalize, refTarget as wtRefTarget, resolveCheckout, slotPort, slotsDir, type Checkout, type ServiceDecl } from '@lxtzfr/wt'
+import { declaredPort, projectConfig, normalize, refTarget as wtRefTarget, resolveCheckout, slotPort, slotsDir, type Checkout, type ServiceDecl } from '@lxtzfr/git-slot'
 
 export { normalize, slotsDir, slotPort }
 
 /**
- * wt's service, plus porlocal's own keys. `stop`: its `run` then only starts it (a container) and `stop` ends it.
+ * git-slot's service, plus porlocal's own keys. `stop`: its `run` then only starts it (a container) and `stop` ends it.
  * `needs`: the `<service>` / `<repo>/<service>` to start before it.
  */
 export type Service = ServiceDecl & { stop?: string; needs?: string[] }
@@ -54,7 +54,7 @@ export function refTarget(ws: Workspace, ref: string): { workspace: string; serv
   return { workspace: target.path, service: target.service }
 }
 
-/** The port wt gives this service in this checkout (declared main port + 10 per slot), if declared. */
+/** The port git-slot gives this service in this checkout (declared main port + 10 per slot), if declared. */
 export function preferredPort(ws: Workspace, service: string): number | undefined {
   const port = ws.n === null ? undefined : declaredPort(ws.path, ws.main, service)
   return port && ws.n ? slotPort(port, ws.n) : undefined

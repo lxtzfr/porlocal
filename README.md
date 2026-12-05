@@ -2,7 +2,7 @@
 
 Optional local dev helper for Windows: it leases ports, launches and supervises the dev servers of your projects, keeps
 device port mappings (`adb reverse`) and shows everything in a dashboard. A project never needs it: it runs with a plain
-`pnpm dev` (the declared port) and porlocal only fills the same `.env.local` block `pnpm wt env` writes.
+`pnpm dev` (the declared port) and porlocal only fills the same `.env.local` block `pnpm git-slot env` writes.
 
 ![porlocal: a card per project, what runs and its ports](https://porlocal.lxtz.fr/screenshots/home.png)
 
@@ -14,7 +14,7 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
   `.env.local` reading it is rewritten; `porlocal ports` shows who holds each port. A removed checkout's ports are
   released on their own.
 - **Local names**: every HTTP service of a known checkout is also `http://<name>` with no port
-  (`http://web-2.acme.localhost`, named by wt), served by the daemon's proxy on `127.0.0.1:80` wherever its port moved,
+  (`http://web-2.acme.localhost`, named by git-slot), served by the daemon's proxy on `127.0.0.1:80` wherever its port moved,
   WebSocket included; the dashboard is `http://porlocal.localhost`. `porlocal hosts install` (once, one Windows prompt)
   makes Node and .NET resolve the names too, and `.env.local` URLs then use them; `porlocal hosts` says where it stands.
 - **Supervised dev servers**: started by `porlocal run` / `up` or from the dashboard, they stop when the terminal, IDE or
@@ -51,7 +51,7 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
 
 2. Make the dev server read its port from the environment, never from a `--port` flag (Vite:
    `server: { port: Number(process.env.PORT ?? loadEnv('development', process.cwd(), 'PORT').PORT) || 3000, strictPort: true }`).
-3. `pnpm wt env` once in the checkout (writes `PORT=...` in `.env.local`), then `porlocal up` from it (every service) or
+3. `pnpm git-slot env` once in the checkout (writes `PORT=...` in `.env.local`), then `porlocal up` from it (every service) or
    `porlocal run web`.
 
 If the declared port is taken, porlocal says so and starts the service on another one, rewriting `.env.local`: whatever
