@@ -67,6 +67,6 @@
     }
   },
   "dependencies": {
-    "@lxtzfr/git-slot": "github:lxtzfr/git-slot#v5.0.0"
+    "@lxtzfr/git-slot": "github:lxtzfr/git-slot#v6.1.0"
   }
 }
