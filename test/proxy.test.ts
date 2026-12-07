@@ -9,7 +9,13 @@ const PROXY = base
 const UPSTREAM = base + 1
 
 // An upstream answering who it was asked for, streaming a slow body, and accepting a raw upgrade.
+// '/drop-reused': the connection closed when it already served a request (an idle one the service drops as the
+// proxy reuses it).
+const served = new WeakSet<object>()
 const upstream: Server = createServer((req, res) => {
+  const reused = served.has(req.socket)
+  served.add(req.socket)
+  if (req.url === '/drop-reused' && reused) return void req.socket.destroy()
   if (req.url === '/stream') {
     res.writeHead(200, { 'content-type': 'text/plain', 'set-cookie': ['a=1', 'b=2'] })
     res.write('first ')
@@ -68,6 +74,13 @@ describe('proxy', () => {
     const r = await get(`web.acme.localhost:${PROXY}`, '/a?b=1', 'hello')
     expect(r.status).toBe(200)
     expect(JSON.parse(r.text)).toEqual({ host: `web.acme.localhost:${PROXY}`, forwarded: `web.acme.localhost:${PROXY}`, url: '/a?b=1', body: 'hello' })
+  })
+
+  it('sends a GET once more when the service closed the reused connection under it', async () => {
+    await get('web.acme.localhost', '/warm')
+    const r = await get('web.acme.localhost', '/drop-reused')
+    expect(r.status).toBe(200)
+    expect(JSON.parse(r.text).url).toBe('/drop-reused')
   })
 
   it('streams the body as it comes, repeated headers kept', async () => {

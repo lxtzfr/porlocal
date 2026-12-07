@@ -1,8 +1,9 @@
 // The reverse proxy behind the local host names: `http://web-2.veezbot.localhost` -> the port porlocal runs that
 // service on right now (looked up per request: it follows port moves). Bodies stream both ways (SSE, uploads),
-// WebSocket upgrades are piped raw (Vite HMR). Never fatal: a taken port is said and retried, the ports keep working.
+// WebSocket upgrades are piped raw (Vite HMR), a GET or HEAD reset on a reused connection is sent once more. Never
+// fatal: a taken port is said and retried, the ports keep working.
 
-import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer, request, type ClientRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { connect, type Socket } from 'node:net'
 import type { Logger } from '../log.js'
 import { isFree, portHolder } from '../ports.js'
@@ -133,19 +134,32 @@ export class Proxy {
     if (!route) return
     const headers = { ...req.headers, 'x-forwarded-host': req.headers.host, 'x-forwarded-proto': 'http', 'x-forwarded-for': req.socket.remoteAddress }
     if (route.upstreamHost) headers.host = route.upstreamHost
-    // `localhost`: the service may listen on ::1 or 127.0.0.1 only (Node tries both).
-    const up = request({ host: 'localhost', port: route.port, method: req.method, path: req.url, headers }, (upRes) => {
-      res.writeHead(upRes.statusCode ?? 502, upRes.statusMessage, upRes.rawHeaders)
-      upRes.pipe(res)
-    })
-    up.on('error', (err: NodeJS.ErrnoException) => {
-      if (res.headersSent) return void res.destroy()
-      page(res, 502, `${route.host}: no answer`, `<p><code>${escapeHtml(route.label)}</code> on port ${route.port}: ${escapeHtml(err.code ?? err.message)}. It may still be starting.</p>`)
-    })
+    // A GET or HEAD has no body to replay: sent again when its kept-alive connection was closed under it.
+    const retryable = req.method === 'GET' || req.method === 'HEAD'
+    let up: ClientRequest | undefined
     res.on('close', () => {
-      if (!res.writableFinished) up.destroy()
+      if (!res.writableFinished) up?.destroy()
     })
-    req.pipe(up)
+    const send = (retried: boolean) => {
+      // `localhost`: the service may listen on ::1 or 127.0.0.1 only (Node tries both).
+      const attempt = request({ host: 'localhost', port: route.port, method: req.method, path: req.url, headers }, (upRes) => {
+        res.writeHead(upRes.statusCode ?? 502, upRes.statusMessage, upRes.rawHeaders)
+        upRes.pipe(res)
+      })
+      up = attempt
+      attempt.on('error', (err: NodeJS.ErrnoException) => {
+        if (res.headersSent) return void res.destroy()
+        if (res.destroyed) return
+        // The pooled connection the service closed as idle just as this request went out on it (a service whose
+        // event loop was blocked closes them late, all at once): a GET or HEAD is safe to send once more.
+        if (retryable && !retried && attempt.reusedSocket && err.code === 'ECONNRESET') return send(true)
+        page(res, 502, `${route.host}: no answer`, `<p><code>${escapeHtml(route.label)}</code> on port ${route.port}: ${escapeHtml(err.code ?? err.message)}. It may still be starting.</p>`)
+      })
+      if (retryable) attempt.end()
+      else req.pipe(attempt)
+    }
+    if (retryable) req.resume()
+    send(false)
   }
 
   // The request line and headers are replayed raw on a TCP connection, then both sockets are piped: the 101 answer
