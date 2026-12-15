@@ -1,4 +1,4 @@
-# porlocal
+# Porlocal
 
 Optional local dev helper for Windows: it leases ports, launches and supervises the dev servers of your projects, keeps
 device port mappings (`adb reverse`) and shows everything in a dashboard. A project never needs it: it runs with a plain

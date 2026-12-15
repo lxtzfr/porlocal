@@ -50,7 +50,7 @@ export function AppHeader({ live }: { live: boolean }) {
         <UnstyledButton component={Link} to="/">
           <Group gap={8} wrap="nowrap">
             <IconAnchor size={24} stroke={2} color="var(--mantine-color-blue-filled)" aria-hidden />
-            <Text fw={700} size="lg">porlocal</Text>
+            <Text fw={700} size="lg">Porlocal</Text>
           </Group>
         </UnstyledButton>
         <Group gap="lg" wrap="nowrap">
