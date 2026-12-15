@@ -18,6 +18,7 @@ const log = createLogger('daemon')
 
 export const daemon = defineDaemon({
   name: 'porlocal',
+  title: 'Porlocal',
   version: VERSION,
   port: () => Number(process.env.PORLOCAL_PORT ?? 4780),
   run: { args: [join(DIST, 'daemon', 'main.js')] },

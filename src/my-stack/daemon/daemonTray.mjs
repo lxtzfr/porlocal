@@ -62,6 +62,7 @@ export function daemonTrayView({ name, page }, { state, status, tooltip, items =
  * visible); `start` and `stop` are the daemon's (`ready` and its stop).
  * @param {object} daemon
  * @param {string} daemon.name
+ * @param {string} daemon.title what the tray shows
  * @param {() => string} daemon.url
  * @param {string} daemon.logFile
  * @param {boolean} [daemon.dev] a dev instance: its icon is marked (`DEV_BADGE`)
@@ -80,7 +81,7 @@ export function createDaemonTray(daemon) {
   /** @type {number[]} */
   let exits = []
 
-  const full = () => daemonTrayView({ name: daemon.name, page: !!options?.page }, view)
+  const full = () => daemonTrayView({ name: daemon.title, page: !!options?.page }, view)
   /** @param {string} id */
   async function click(id) {
     const page = options?.page
@@ -92,14 +93,14 @@ export function createDaemonTray(daemon) {
       else await options?.onClick?.(id)
     } catch (error) {
       daemon.log(`tray: ${id} failed: ${/** @type {Error} */ (error).stack ?? error}`)
-      host?.notify({ title: `${daemon.name}: ${id} failed`, text: String(/** @type {Error} */ (error).message ?? error), level: 'error' })
+      host?.notify({ title: `${daemon.title}: ${id} failed`, text: String(/** @type {Error} */ (error).message ?? error), level: 'error' })
     }
   }
 
   function open() {
     if (!options) return
     host = startTray({
-      name: daemon.name,
+      name: daemon.title,
       glyph: options.glyph,
       colors: options.colors,
       stroke: options.stroke,

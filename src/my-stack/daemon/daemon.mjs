@@ -16,6 +16,7 @@ import { announce, porlocalHome, registryFile, withdraw } from './registry.mjs'
 /**
  * @typedef {object} DaemonConfig
  * @property {string} name lowercase `[a-z0-9-]`: log lines, registry and autostart file names
+ * @property {string} [title] the name people read (the tray's tooltip and menu: `Porlocal`); default `name`
  * @property {string} version the running code's version (package.json)
  * @property {number | (() => number)} port on 127.0.0.1; a function when it comes from an env var or a config file
  * @property {string} [logDir] `daemon.log` goes there (a detached start appends the daemon's stdout and stderr to it);
@@ -103,6 +104,7 @@ export function defineDaemon(config) {
   // Another checkout's code (or <NAME>_DEV=1): a dev instance beside the installed daemon, everything of its own.
   const dev = devInstance({ name: config.name, codeDir, recordFile: installedRecord })
   const name = dev?.name ?? config.name
+  const title = dev ? `${config.title ?? config.name}@${dev.suffix}` : (config.title ?? config.name)
   const supervisor = dev ? Number(process.env[envName(config.name, 'DEV_SUPERVISOR')]) || null : null
   const stamp = config.logTimestamp === false ? () => '' : () => `${new Date().toISOString()} `
   const log = config.log ?? ((/** @type {string} */ line) => console.log(`${stamp()}[${name} daemon] ${line}`))
@@ -342,7 +344,7 @@ export function defineDaemon(config) {
     void self?.stop('restart')
   }
 
-  const tray = createDaemonTray({ name, url, logFile, log, dev: !!dev, restart: restartSelf, stop: () => void shutdown() })
+  const tray = createDaemonTray({ name, title, url, logFile, log, dev: !!dev, restart: restartSelf, stop: () => void shutdown() })
 
   /** This process's health (`/api/health`). */
   const healthBody = () =>
@@ -500,6 +502,7 @@ export function defineDaemon(config) {
 
   return {
     name,
+    title,
     version,
     config,
     dev,
