@@ -19,7 +19,7 @@ const state = {
   adb: false,
 } as unknown as StateResponse
 const machine = {
-  checkouts: [{ path: web, repo: 'web', slot: 1, label: 'web', branch: 'master', issueUrl: null, declared: [{ service: 'web', run: 'pnpm dev' }, { service: 'watch', run: 'pnpm watch' }], hosts: { web: 'web.ws.localhost' }, uses: [], usedBy: [] }],
+  checkouts: [{ path: web, repo: 'web', slot: 0, label: 'web', branch: 'master', issueUrl: null, declared: [{ service: 'web', run: 'pnpm dev' }, { service: 'watch', run: 'pnpm watch' }], hosts: { web: 'web.ws.localhost' }, uses: [], usedBy: [] }],
   zombies: [
     { pid: 70, name: 'node.exe', cmd: 'node server.js', ports: [3005], checkout: web, orphan: false },
     { pid: 71, name: 'node.exe', cmd: 'node docs.js', ports: [3003], checkout: web, orphan: false },

@@ -1,6 +1,6 @@
 ---
 name: porlocal
-description: Running local dev servers through porlocal (the `porlocal` command and its daemon) - `porlocal run <service>` / `up` instead of the raw dev command, `status`, `ports`, `logs`, `stop` / `restart`, `keep`, services started by hand (`zombies`), declaring a service in `localDev.services` (`run`, `stop`, `needs`), local names (`http://web-2.acme.localhost`), `adb reverse` for devices. Use when starting, stopping, restarting or checking a dev server, a port or its logs on a machine where `porlocal --help` answers (lancer le serveur, quel port, voir les logs).
+description: Running local dev servers through porlocal (the `porlocal` command and its daemon) - `porlocal run <service>` / `up` instead of the raw dev command, `status`, `ports`, `logs`, `stop` / `restart`, `keep`, services started by hand (`zombies`), declaring a service in `localDev.services` (`run`, `stop`, `needs`), local names (`http://web-1.acme.localhost`), `adb reverse` for devices. Use when starting, stopping, restarting or checking a dev server, a port or its logs on a machine where `porlocal --help` answers (lancer le serveur, quel port, voir les logs).
 ---
 
 # porlocal
@@ -43,7 +43,7 @@ the checkout declares the service in `package.json` `localDev.services`, go thro
 
 ## Local names and devices
 
-- Each HTTP service is also `http://[<service>.]<repo>[-<n>].<org>.localhost` with no port (`web-2.acme.localhost`), served by the daemon's proxy
+- Each HTTP service is also `http://[<service>.]<repo>[-<n>].<org>.localhost` with no port (`web-1.acme.localhost`), served by the daemon's proxy
   wherever its port moved; `porlocal hosts` says whether Node and .NET resolve them (`porlocal hosts install`, once,
   asks the user for one Windows prompt).
 - A phone or headset reaches a service through `adb reverse`: `porlocal device bind <service> --port <device port>`,

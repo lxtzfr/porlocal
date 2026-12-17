@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { isSlotNumber } from '@lxtzfr/git-slot'
 import type { Checkout, CheckoutLink, DeclaredService, LinkStatus, State, Zombie } from '../api.js'
 import { envRefs, readBlock, resolveEnv } from '../envLocal.js'
 import { currentBranch, detachedHead, issueUrl, remoteOf, remoteWebUrl } from '../gitInfo.js'
@@ -34,7 +35,7 @@ export function checkouts({ state, zombies, listening, workspace, worktrees = ()
   // A free slot still points at the main checkouts: listed as a slot of the project, never as a link target.
   const isFree = (path: string) => {
     const ws = workspace(path)
-    return ws.n !== null && ws.n >= 2 && detachedHead(path)
+    return isSlotNumber(ws.n) && detachedHead(path)
   }
   const paths = new Set(known)
   for (const path of known) {

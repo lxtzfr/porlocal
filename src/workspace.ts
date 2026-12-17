@@ -57,7 +57,7 @@ export function refTarget(ws: Workspace, ref: string): { workspace: string; serv
 /** The port git-slot gives this service in this checkout (declared main port + 10 per slot), if declared. */
 export function preferredPort(ws: Workspace, service: string): number | undefined {
   const port = ws.n === null ? undefined : declaredPort(ws.path, ws.main, service)
-  return port && ws.n ? slotPort(port, ws.n) : undefined
+  return port && ws.n !== null ? slotPort(port, ws.n) : undefined
 }
 
 /** Every checkout next to `ws`'s repo (sibling main checkouts and their slots): where dependents can live. */

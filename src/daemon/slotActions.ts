@@ -2,6 +2,7 @@
 // never moves a branch or merges by itself, and a repo without it gets none (a slot-like folder alone is not enough).
 
 import { execFile } from 'node:child_process'
+import { isSlotNumber } from '@lxtzfr/git-slot'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Logger } from '../log.js'
@@ -24,11 +25,11 @@ export function slotScript(ws: Pick<Workspace, 'main'>): 'git-slot' | 'wt' | nul
 }
 
 /** Can the slot actions run on `ws`? */
-export const hasSlotActions = (ws: Workspace) => ws.n !== null && ws.n >= 2 && slotScript(ws) !== null
+export const hasSlotActions = (ws: Workspace) => isSlotNumber(ws.n) && slotScript(ws) !== null
 
 export function runSlotCommand(ws: Workspace, command: SlotCommand, log: Logger): Promise<{ output: string }> {
   if (!SLOT_COMMANDS.includes(command)) throw new UserError(`unknown slot command "${command}"`)
-  if (!ws.n || ws.n < 2) throw new UserError(`${ws.name} is no slot: nothing to ${command}`)
+  if (!isSlotNumber(ws.n)) throw new UserError(`${ws.name} is no slot: nothing to ${command}`)
   const script = slotScript(ws)
   if (!script) throw new UserError(`${ws.repo} has no git-slot script: nothing runs ${command}`)
   // The shell (pnpm is a .cmd on Windows) gets the name unquoted: a slot name is `<repo>-<n>`, keep it that way.

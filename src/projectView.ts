@@ -31,9 +31,12 @@ export interface CheckoutView {
 
 const basename = (path: string) => path.split('/').pop() ?? path
 
-/** `main`, `slot 2`, `slot 2 (free)`, `outside slots`. */
+/** git-slot's `MAIN` (the main checkout's slot number): the dashboard bundles this file, it can't import git-slot (node). */
+export const MAIN_SLOT = 0
+
+/** `main`, `slot 1`, `slot 1 (free)`, `outside slots`. */
 export const slotLabel = (c: Pick<Checkout, 'slot' | 'free'>, main = 'main') =>
-  c.slot === 1 ? main : c.slot ? `slot ${c.slot}${c.free ? ' (free)' : ''}` : 'outside slots'
+  c.slot === MAIN_SLOT ? main : c.slot !== null ? `slot ${c.slot}${c.free ? ' (free)' : ''}` : 'outside slots'
 
 // The state feed (1 s) can show a checkout before the machine feed (5 s) knows it.
 const bare = (path: string): Checkout => ({ path, repo: basename(path), slot: null, free: false, slotActions: false, label: basename(path), remote: null, branch: null, issueUrl: null, declared: [], hosts: {}, uses: [], usedBy: [] })

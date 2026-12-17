@@ -18,11 +18,11 @@ const ws = (n: number | null, name: string, main = withGitSlot): Workspace => ({
 
 describe('runSlotCommand', () => {
   it('only runs free / done, on a slot of a repo running git-slot, with a plain slot name', () => {
-    expect(() => runSlotCommand(ws(2, 'r-2'), 'remove' as SlotCommand, silent)).toThrow('unknown slot command')
-    expect(() => runSlotCommand(ws(1, 'r'), 'free', silent)).toThrow('is no slot')
+    expect(() => runSlotCommand(ws(1, 'r-1'), 'remove' as SlotCommand, silent)).toThrow('unknown slot command')
+    expect(() => runSlotCommand(ws(0, 'r'), 'free', silent)).toThrow('is no slot')
     expect(() => runSlotCommand(ws(null, 'r@x'), 'done', silent)).toThrow('is no slot')
-    expect(() => runSlotCommand(ws(2, 'r-2', without), 'free', silent)).toThrow('has no git-slot script')
-    expect(() => runSlotCommand(ws(2, 'r-2 & calc'), 'free', silent)).toThrow('unexpected slot name')
+    expect(() => runSlotCommand(ws(1, 'r-1', without), 'free', silent)).toThrow('has no git-slot script')
+    expect(() => runSlotCommand(ws(1, 'r-1 & calc'), 'free', silent)).toThrow('unexpected slot name')
   })
 })
 
@@ -36,10 +36,10 @@ describe('slotScript', () => {
 
 describe('hasSlotActions', () => {
   it('needs a slot and a git-slot script in the main checkout', () => {
-    expect(hasSlotActions(ws(2, 'r-2'))).toBe(true)
-    expect(hasSlotActions(ws(2, 'r-2', withWt))).toBe(true)
-    expect(hasSlotActions(ws(1, 'r'))).toBe(false)
-    expect(hasSlotActions(ws(2, 'r-2', without))).toBe(false)
-    expect(hasSlotActions(ws(2, 'r-2', '/nowhere'))).toBe(false)
+    expect(hasSlotActions(ws(1, 'r-1'))).toBe(true)
+    expect(hasSlotActions(ws(1, 'r-1', withWt))).toBe(true)
+    expect(hasSlotActions(ws(0, 'r'))).toBe(false)
+    expect(hasSlotActions(ws(1, 'r-1', without))).toBe(false)
+    expect(hasSlotActions(ws(1, 'r-1', '/nowhere'))).toBe(false)
   })
 })

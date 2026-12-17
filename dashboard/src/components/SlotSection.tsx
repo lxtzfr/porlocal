@@ -1,5 +1,5 @@
 import { Badge, Group, Paper, Stack, Title, Tooltip } from '@mantine/core'
-import type { CheckoutView, GroupView } from '../../../src/projectView'
+import { MAIN_SLOT, type CheckoutView, type GroupView } from '../../../src/projectView'
 import { useNow } from '../api'
 import { isRunning } from '../format'
 import { targetKey, useIsHighlighted } from '../highlight'
@@ -40,12 +40,12 @@ const isEmpty = (v: CheckoutView) => !v.services.length && !v.hand.length
 /** Something of it runs: only then do its env links matter (a stale one, one leaving its group). */
 const isLive = (v: CheckoutView) => v.hand.length > 0 || v.services.some((r) => (r.process && isRunning(r.process.status)) || r.hand?.length)
 
-/** The worktree's name, as git would say it: the main worktree, `worktree 2`, a worktree outside the slots by its folder. */
+/** The worktree's name, as git would say it: the main worktree, `worktree 1`, a worktree outside the slots by its folder. */
 function Heading({ s }: { s: Section }) {
   const first = s.checkouts[0]!.view.checkout
   const free = s.checkouts.every((x) => x.view.checkout.free)
   const folder = first.path.split('/').pop() ?? first.path
-  const title = s.slot === 1 ? 'Main worktree' : s.slot ? `Worktree ${s.slot}` : `Worktree ${folder}`
+  const title = s.slot === MAIN_SLOT ? 'Main worktree' : s.slot !== null ? `Worktree ${s.slot}` : `Worktree ${folder}`
   return (
     <Group gap="sm" wrap="nowrap" miw={0}>
       <Title order={4}>{title}</Title>

@@ -6,6 +6,7 @@ import { LogDrawer } from '../components/LogDrawer'
 import { SlotSection, toSections } from '../components/SlotSection'
 import { HighlightProvider, useFlash } from '../highlight'
 import { useProjects } from '../projects'
+import { MAIN_SLOT } from '../../../src/projectView'
 import { Waiting } from './index'
 
 export const Route = createFileRoute('/p/$slug')({
@@ -58,7 +59,7 @@ function ProjectPage() {
         <Title order={2}>{p.name}</Title>
         <Stack gap={40} mt="xs">
           {sections.map((s) => (
-            <SlotSection key={s.key} s={s} all={groups} prefix={p.prefix} heading={sections.length > 1 || s.slot !== 1 || s.checkouts.length > 1} onLogs={setLogId} />
+            <SlotSection key={s.key} s={s} all={groups} prefix={p.prefix} heading={sections.length > 1 || s.slot !== MAIN_SLOT || s.checkouts.length > 1} onLogs={setLogId} />
           ))}
         </Stack>
       </Stack>

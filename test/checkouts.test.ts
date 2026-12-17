@@ -109,17 +109,17 @@ describe('projectGroups', () => {
     ({ path, repo: label.replace(/-\d+$/, ''), slot, free: branch === null, label, remote: null, branch, issueUrl: null, uses: uses.map((w) => ({ key: 'K', workspace: w, service: 's', port: 1, status: 'ok' })), usedBy: [] }) as Checkout
   const P = 'C:/Git/P/ws'
   const list = [
-    c(`${P}/server`, 'server', 1, [`${P}/web`]),
-    c(`${P}/web`, 'web', 1, [`${P}/server`]),
-    c(`${P}/unity`, 'unity', 1, [`${P}/server`]),
-    c(`${P}.wt/server-2`, 'server-2', 2, [], '9-x'),
-    c(`${P}.wt/web-2`, 'web-2', 2, [`${P}.wt/server-2`], '9-x'),
+    c(`${P}/server`, 'server', 0, [`${P}/web`]),
+    c(`${P}/web`, 'web', 0, [`${P}/server`]),
+    c(`${P}/unity`, 'unity', 0, [`${P}/server`]),
+    c(`${P}.wt/server-1`, 'server-1', 1, [], '9-x'),
+    c(`${P}.wt/web-1`, 'web-1', 1, [`${P}.wt/server-1`], '9-x'),
     // Points at the main server: joins the main group.
-    c(`${P}.wt/admin-3`, 'admin-3', 3, [`${P}/server`], '7-y'),
-    c(`${P}.wt/unity-2`, 'unity-2', 2, [], 'feat'),
+    c(`${P}.wt/admin-2`, 'admin-2', 2, [`${P}/server`], '7-y'),
+    c(`${P}.wt/unity-1`, 'unity-1', 1, [], 'feat'),
     // Free: back on the main server, but no ticket ties it to the main group.
-    c(`${P}.wt/web-4`, 'web-4', 4, [`${P}/server`], null),
-    c(`${P}.wt/server-5`, 'server-5', 5, [`${P}/web`], null),
+    c(`${P}.wt/web-3`, 'web-3', 3, [`${P}/server`], null),
+    c(`${P}.wt/server-4`, 'server-4', 4, [`${P}/web`], null),
   ]
   const mainOf = (path: string) => `${P}/${path.split('/').pop()!.replace(/-\d+$/, '')}`
 
@@ -129,10 +129,10 @@ describe('projectGroups', () => {
     writeFileSync(join(dir, 'TRA-SIM.code-workspace'), '{}')
     const groups = projectGroups(list, (p) => join(dir, basename(p)))
     expect(groups.map((g) => [g.label, g.branch, g.paths.map((p) => p.split('/').pop())])).toEqual([
-      ['TRA-SIM · main + slot 3', null, ['server', 'web', 'unity', 'admin-3']],
-      ['TRA-SIM · slot 2', '9-x', ['server-2', 'web-2']],
-      ['TRA-SIM · slot 2', 'feat', ['unity-2']],
-      ['TRA-SIM · free slots', null, ['web-4', 'server-5']],
+      ['TRA-SIM · main + slot 2', null, ['server', 'web', 'unity', 'admin-2']],
+      ['TRA-SIM · slot 1', '9-x', ['server-1', 'web-1']],
+      ['TRA-SIM · slot 1', 'feat', ['unity-1']],
+      ['TRA-SIM · free slots', null, ['web-3', 'server-4']],
     ])
     expect(groups.every((g) => g.kind === 'workspace' && g.workspace === dirname(join(dir, 'x')))).toBe(true)
   })
@@ -140,10 +140,10 @@ describe('projectGroups', () => {
   it('names a group without a workspace repo after its repos: solo, or linked', () => {
     // `P` holds the repos side by side, it is no repo itself.
     expect(projectGroups(list, mainOf).map((g) => [g.kind, g.label])).toEqual([
-      ['linked', 'admin + server + unity + web · main + slot 3'],
-      ['linked', 'server + web · slot 2'],
+      ['linked', 'admin + server + unity + web · main + slot 2'],
+      ['linked', 'server + web · slot 1'],
       ['linked', 'server + web · free slots'],
-      ['solo', 'unity · slot 2'],
+      ['solo', 'unity · slot 1'],
     ])
   })
 

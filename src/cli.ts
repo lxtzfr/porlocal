@@ -10,7 +10,7 @@ import { registerProject } from '@lxtzfr/git-slot'
 import { readMsysParents } from './procs.js'
 import { processId, resolveWorkspace } from './workspace.js'
 import type { Lease, LocalNamesStatus, MachineResponse, Managed, PortHolder, ProjectPort, StateResponse, Zombie } from './api.js'
-import { processLabel, projectView, slotLabel, targetLabel } from './projectView.js'
+import { MAIN_SLOT, processLabel, projectView, slotLabel, targetLabel } from './projectView.js'
 import { serviceUrl } from './urls.js'
 
 const USAGE = `porlocal: leases ports, supervises dev servers, maps device ports (optional: projects run without it)
@@ -186,7 +186,7 @@ async function main(): Promise<void> {
         for (const v of checkouts) {
           const c = v.checkout
           const slot = slotLabel(c, 'main checkout')
-          console.log(`  ${c.remote?.slug ?? c.repo}${c.slot !== 1 ? ` (${c.label})` : ''}  ${slot}${c.branch && c.branch !== group.branch ? `  branch ${c.branch}` : ''}  ${c.path}`)
+          console.log(`  ${c.remote?.slug ?? c.repo}${c.slot !== MAIN_SLOT ? ` (${c.label})` : ''}  ${slot}${c.branch && c.branch !== group.branch ? `  branch ${c.branch}` : ''}  ${c.path}`)
           const rows = [
             ...v.services.map((r) => [
               r.service,

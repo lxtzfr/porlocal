@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { MAIN } from '@lxtzfr/git-slot'
 import type { Checkout, ProjectGroup } from '../api.js'
 
 /** A project's name, from the folder holding its main checkouts: its `*.code-workspace`, its package name, the folder. */
@@ -27,7 +28,7 @@ function orgName(owner: string, workspaceRepo: string): string {
   return owner
 }
 
-const slotPart = (c: Checkout) => (c.free ? 'free slots' : c.slot === 1 ? 'main' : c.slot ? `slot ${c.slot}` : c.label)
+const slotPart = (c: Checkout) => (c.free ? 'free slots' : c.slot === MAIN ? 'main' : c.slot !== null ? `slot ${c.slot}` : c.label)
 
 /**
  * The checkouts linked together (by their env, either way) form a group: the main checkouts of a project, the slots of

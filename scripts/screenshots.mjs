@@ -37,14 +37,14 @@ const processes = [
   proc(`${A}/api`, 'api', 'api', 4310, 'pnpm dev', 3 * 60 * min),
   proc(`${A}/web`, 'web', 'web', 4311, 'pnpm dev', 2 * 60 * min),
   proc(`${A}/mobile`, 'mobile', 'metro', 8081, 'pnpm start', 25 * min),
-  proc(`${A}.wt/api-2`, 'api-2', 'api', 4320, 'pnpm dev', 12 * min, { owner: { pid: 7712, name: 'claude.exe' } }),
-  proc(`${A}.wt/web-2`, 'web-2', 'web', 4321, 'pnpm dev', 12 * min, { owner: { pid: 7712, name: 'claude.exe' } }),
+  proc(`${A}.wt/api-1`, 'api-1', 'api', 4320, 'pnpm dev', 12 * min, { owner: { pid: 7712, name: 'claude.exe' } }),
+  proc(`${A}.wt/web-1`, 'web-1', 'web', 4321, 'pnpm dev', 12 * min, { owner: { pid: 7712, name: 'claude.exe' } }),
   proc('C:/dev/blog', 'blog', 'web', 3000, 'pnpm dev', 48 * min),
   proc('C:/dev/notes', 'notes', 'docs', 4500, 'pnpm docs:dev', 2 * 24 * 60 * min, { status: 'stopped', stopReason: 'stopped by request', owner: null }),
 ]
 // Local names (git-slot's): the databases are `"http": false`, so they keep their port.
 const host = (label, owner) => `${label}.${owner}.localhost`
-const hostOf = { api: host('api', 'acme'), web: host('web', 'acme'), mobile: host('mobile', 'acme'), 'api-2': host('api-2', 'acme'), 'web-2': host('web-2', 'acme'), blog: host('blog', 'you'), notes: host('notes', 'you') }
+const hostOf = { api: host('api', 'acme'), web: host('web', 'acme'), mobile: host('mobile', 'acme'), 'api-1': host('api-1', 'acme'), 'web-1': host('web-1', 'acme'), blog: host('blog', 'you'), notes: host('notes', 'you') }
 for (const p of processes) p.url = hostOf[p.label] ? `http://${hostOf[p.label]}` : `http://localhost:${p.port}`
 const leases = processes.map((p) => ({ workspace: p.workspace, service: p.service, port: p.port }))
 const state = {
@@ -57,32 +57,32 @@ const state = {
 }
 
 const checkouts = [
-  checkout(`${A}/workspace`, 'acme/workspace', 'workspace', 1, 'main', [['db', 'docker compose up -d --wait postgres'], ['cache', 'docker compose up -d --wait redis']], [], [
+  checkout(`${A}/workspace`, 'acme/workspace', 'workspace', 0, 'main', [['db', 'docker compose up -d --wait postgres'], ['cache', 'docker compose up -d --wait redis']], [], [
     { workspace: `${A}/api`, label: 'api', key: 'DATABASE_URL', service: 'db', status: 'ok' },
     { workspace: `${A}/api`, label: 'api', key: 'REDIS_URL', service: 'cache', status: 'ok' },
   ]),
-  checkout(`${A}/api`, 'acme/api', 'api', 1, 'main', [['api', 'pnpm dev']], [
+  checkout(`${A}/api`, 'acme/api', 'api', 0, 'main', [['api', 'pnpm dev']], [
     link('DATABASE_URL', `${A}/workspace`, 'db', 5432),
     link('REDIS_URL', `${A}/workspace`, 'cache', 6379),
   ], [
     { workspace: `${A}/web`, label: 'web', key: 'API_URL', service: 'api', status: 'ok' },
     { workspace: `${A}/mobile`, label: 'mobile', key: 'API_URL', service: 'api', status: 'ok' },
   ]),
-  checkout(`${A}/web`, 'acme/web', 'web', 1, 'main', [['web', 'pnpm dev']], [link('API_URL', `${A}/api`, 'api', 4310)]),
-  checkout(`${A}/mobile`, 'acme/mobile', 'mobile', 1, 'main', [['metro', 'pnpm start']], [link('API_URL', `${A}/api`, 'api', 4310)]),
-  checkout(`${A}.wt/api-2`, 'acme/api', 'api-2', 2, '42-search', [['api', 'pnpm dev']], [link('DATABASE_URL', `${A}/workspace`, 'db', 5432)], [], { issueUrl: 'https://github.com/acme/api/issues/42' }),
-  checkout(`${A}.wt/web-2`, 'acme/web', 'web-2', 2, '42-search', [['web', 'pnpm dev']], [
-    link('API_URL', `${A}.wt/api-2`, 'api', 4320, 'stale', { written: 'http://api.acme.localhost', expected: 'http://api-2.acme.localhost' }),
+  checkout(`${A}/web`, 'acme/web', 'web', 0, 'main', [['web', 'pnpm dev']], [link('API_URL', `${A}/api`, 'api', 4310)]),
+  checkout(`${A}/mobile`, 'acme/mobile', 'mobile', 0, 'main', [['metro', 'pnpm start']], [link('API_URL', `${A}/api`, 'api', 4310)]),
+  checkout(`${A}.wt/api-1`, 'acme/api', 'api-1', 1, '42-search', [['api', 'pnpm dev']], [link('DATABASE_URL', `${A}/workspace`, 'db', 5432)], [], { issueUrl: 'https://github.com/acme/api/issues/42' }),
+  checkout(`${A}.wt/web-1`, 'acme/web', 'web-1', 1, '42-search', [['web', 'pnpm dev']], [
+    link('API_URL', `${A}.wt/api-1`, 'api', 4320, 'stale', { written: 'http://api.acme.localhost', expected: 'http://api-1.acme.localhost' }),
   ], [], { issueUrl: 'https://github.com/acme/web/issues/42' }),
-  checkout('C:/dev/blog', 'you/blog', 'blog', 1, 'main', [['web', 'pnpm dev']]),
-  checkout('C:/dev/notes', 'you/notes', 'notes', 1, 'main', [['docs', 'pnpm docs:dev']]),
-  checkout('C:/dev/dotfiles', 'you/dotfiles', 'dotfiles', 1, 'main', []),
-  checkout('C:/dev/cli', 'you/cli', 'cli', 1, 'release/2.0', [['watch', 'pnpm build --watch']]),
+  checkout('C:/dev/blog', 'you/blog', 'blog', 0, 'main', [['web', 'pnpm dev']]),
+  checkout('C:/dev/notes', 'you/notes', 'notes', 0, 'main', [['docs', 'pnpm docs:dev']]),
+  checkout('C:/dev/dotfiles', 'you/dotfiles', 'dotfiles', 0, 'main', []),
+  checkout('C:/dev/cli', 'you/cli', 'cli', 0, 'release/2.0', [['watch', 'pnpm build --watch']]),
 ]
 const group = (paths, kind, name, label, project, branch = 'main', extra = {}) => ({ id: paths[0], kind, workspace: null, name, project, label, branch, issueUrl: null, paths, ...extra })
 const groups = [
   group([`${A}/api`, `${A}/web`, `${A}/mobile`, `${A}/workspace`], 'linked', 'acme/api + acme/mobile + acme/web + acme/workspace', 'acme/api + acme/mobile + acme/web + acme/workspace', 'Acme'),
-  group([`${A}.wt/api-2`, `${A}.wt/web-2`], 'linked', 'acme/api + acme/web', 'acme/api + acme/web · slot 2', 'Acme', '42-search', { issueUrl: 'https://github.com/acme/api/issues/42' }),
+  group([`${A}.wt/api-1`, `${A}.wt/web-1`], 'linked', 'acme/api + acme/web', 'acme/api + acme/web · slot 2', 'Acme', '42-search', { issueUrl: 'https://github.com/acme/api/issues/42' }),
   group(['C:/dev/blog'], 'solo', 'you/blog', 'you/blog', null),
   group(['C:/dev/cli'], 'solo', 'you/cli', 'you/cli', null, 'release/2.0'),
   group(['C:/dev/dotfiles'], 'solo', 'you/dotfiles', 'you/dotfiles', null),
