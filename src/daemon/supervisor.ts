@@ -237,6 +237,9 @@ export class Supervisor {
   releaseGone(): Lease[] {
     const gone = this.state.leases.filter((l) => !existsSync(l.workspace) && !this.running(l.workspace, l.service))
     for (const l of gone) this.release(l.workspace, l.service)
+    // The stopped runs of a removed checkout too: `status` would list a folder that no longer exists.
+    const kept = this.state.processes.filter((p) => existsSync(p.workspace) || p.status === 'starting' || p.status === 'ready')
+    if (kept.length !== this.state.processes.length) this.state.processes = kept
     return gone
   }
 

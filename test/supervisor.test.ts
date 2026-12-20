@@ -245,7 +245,7 @@ describe('supervisor', { timeout: 60_000 }, () => {
     await until(async () => (await isFree(pa.port)) && (await isFree(pb.port)))
   })
 
-  it('forgets the leases of a removed checkout, never one with a process running', async () => {
+  it('forgets the leases and stopped runs of a removed checkout, never one with a process running', async () => {
     const gone = repo(join(root, 'wt'), 'removed', { services: { svc: {} } })
     const { port } = await sup.lease(resolveWorkspace(gone), 'svc')
     const path = normalize(gone)
@@ -258,7 +258,8 @@ describe('supervisor', { timeout: 60_000 }, () => {
     expect(sup.releaseGone().map((l) => l.workspace)).toEqual([path])
     expect(sup.leaseOf(path, 'svc')).toBeUndefined()
     expect(sup.leaseOf(busy, 'svc')).toBeDefined()
-    sup.state.processes = sup.state.processes.filter((p) => p.workspace !== busy)
+    sup.state.processes.find((p) => p.workspace === busy)!.status = 'stopped'
     expect(sup.releaseGone().map((l) => l.workspace)).toEqual([busy])
+    expect(sup.state.processes.some((p) => p.workspace === busy)).toBe(false)
   })
 })
