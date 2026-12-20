@@ -30,5 +30,8 @@ export const daemon = defineDaemon({
   devBuild: { args: [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json', '--watch', '--preserveWatchOutput'], cwd: ROOT },
   // A process scan blocks the daemon for seconds: wait that long for its health before calling it busy.
   healthTimeoutMs: 10_000,
+  // Its start rewrites every known checkout's .env.local and asks the hosts helper: well over the default 5 s, so a
+  // restart after `pnpm build` reported a failure while the daemon came up fine.
+  timeoutMs: 30_000,
   log: (line) => log.info(line),
 })
