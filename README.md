@@ -40,7 +40,7 @@ More screenshots on [porlocal.lxtz.fr](https://porlocal.lxtz.fr).
 
 ## Run a project with porlocal
 
-1. Declare its dev servers in the project's `package.json` (the port is the main checkout's, the project's own range):
+1. Declare its dev servers in the project's `package.json` (the port is the main checkout's; two projects may declare the same one, the one started second moves):
 
    ```json
    "localDev": {
@@ -90,8 +90,8 @@ the machine then starts dev servers with `porlocal run`, reads `porlocal status`
 ## Development
 
 - `pnpm build` (the CLI and daemon in `dist/`, then the dashboard in `dist/dashboard/`; a running daemon of this
-  checkout's build is restarted on the new one), `pnpm test`, `pnpm typecheck`; `pnpm dashboard:dev` for the dashboard
-  with hot reload (Vite on 4090, `/api` proxied to the daemon).
+  checkout's build is restarted on the new one), `pnpm test`, `pnpm typecheck`; `porlocal run dashboard` for the dashboard
+  with hot reload (`pnpm dev:dashboard`, Vite on `DASHBOARD_PORT`, `/api` proxied to the daemon).
 - `node dist/cli.js daemon dev` in a checkout other than the installed daemon's (or with `PORLOCAL_DEV=1`): a dev
   instance `porlocal@<branch>` beside the installed one, with `tsc --watch` alongside and a restart on every rebuild;
   its own port and state (`~/.porlocal/dev/<branch>`), no autostart; the proxy on :80, the hosts file and adb reverse

@@ -34,8 +34,8 @@ the checkout declares the service in `package.json` `localDev.services`, go thro
 
 ## Declaring a service (`package.json` `localDev`)
 
-- `"services": { "web": { "port": 3000, "run": "pnpm dev" } }`, the port the main checkout's, in the project's own
-  range; the dev server reads it from the environment (`.env.local`), never a `--port` flag.
+- `"services": { "web": { "port": 3000, "run": "pnpm dev" } }`, the port the main checkout's (two
+  projects may declare the same one: the second started moves); the dev server reads it from the environment (`.env.local`), never a `--port` flag.
 - A detached service (a database in Docker): `run` starts it and returns (`docker compose up -d --wait db`), `stop`
   ends it (`docker compose stop db`), its port from the environment (`"${DB_PORT:-5432}:5432"`).
 - `"needs": ["db", "<repo>/<service>"]`: started before it when down.

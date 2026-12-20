@@ -8,7 +8,7 @@ same `.env.local` block `git-slot env` writes. The slot layout, links, services 
 ## Commands
 
 - `pnpm install`, `pnpm build` (tsc -> `dist/`, then the dashboard -> `dist/dashboard/`), `pnpm test` (vitest),
-  `pnpm typecheck` (both). Dashboard dev: `pnpm dashboard:dev` (Vite on `DASHBOARD_PORT`, 4090; `/api` proxied to the
+  `pnpm typecheck` (both). Dashboard dev: `porlocal run dashboard` (`pnpm dev:dashboard`, Vite on `DASHBOARD_PORT`, 4090; `/api` proxied to the
   daemon on `PORLOCAL_PORT`).
 - `node dist/cli.js <command>` (`pnpm link --global`: the `porlocal` command). `porlocal --help` lists the commands.
 - Dev servers go through porlocal (`localDev.services` in `package.json`): `porlocal run dashboard` (Vite, needs the daemon),

@@ -15,7 +15,7 @@
     "postbuild": "node dist/cli.js daemon restart-if-stale",
     "dev": "tsc -p tsconfig.json --watch",
     "dashboard:build": "cd dashboard && vite build",
-    "dashboard:dev": "cd dashboard && vite dev",
+    "dev:dashboard": "cd dashboard && vite dev",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p dashboard/tsconfig.json",
     "test": "vitest run",
     "screenshots": "node scripts/screenshots.mjs"
@@ -56,7 +56,7 @@
     "services": {
       "dashboard": {
         "port": 4090,
-        "run": "pnpm dashboard:dev"
+        "run": "pnpm dev:dashboard"
       },
       "build-watch": {
         "run": "pnpm dev"
