@@ -12,14 +12,14 @@ export { LOCAL_ENV, readBlock, writeBlock } from '@lxtzfr/git-slot'
 export type PortOf = (workspace: string, service: string) => number | undefined
 
 /** `localDev.env` of `ws` with every placeholder resolved, its `{port:...}` / `{url:...}` through `portOf` and `hostOf`. */
-export function resolveEnv(ws: Workspace, portOf: PortOf, hostOf?: HostOf): { values: Record<string, string>; skipped: string[] } {
+export function resolveEnv(ws: Workspace, portOf: PortOf, hostOf?: HostOf): { values: Record<string, string>; skipped: string[]; secret: string[] } {
   const current = readBlock(ws.path)
   const resolved = wtResolveEnv(ws, { env: ws.env, portOf: (t) => portOf(t.path, t.service), hostOf })
   const values = { ...resolved.values }
   for (const { key } of resolved.skipped) if (current[key] !== undefined) values[key] = current[key]
   // Back in the declared order: a kept value goes where its key is.
   const ordered = Object.fromEntries(Object.keys(ws.env).filter((k) => k in values).map((k) => [k, values[k]!]))
-  return { values: ordered, skipped: resolved.skipped.map(({ key, reason }) => `${key}: ${reason}`) }
+  return { values: ordered, skipped: resolved.skipped.map(({ key, reason }) => `${key}: ${reason}`), secret: resolved.secret }
 }
 
 /**

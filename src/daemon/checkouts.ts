@@ -50,14 +50,16 @@ export function checkouts({ state, zombies, listening, workspace, worktrees = ()
 
   const linksOf = (ws: Workspace): CheckoutLink[] => {
     const written = readBlock(ws.path)
-    const { values } = resolveEnv(ws, portOf, hostOf)
+    const { values, secret } = resolveEnv(ws, portOf, hostOf)
+    // A database URL (`{database:...}`) holds a vault password: its status says stale, never what it holds.
+    const shown = (key: string, value: string | undefined) => (value === undefined ? null : secret.includes(key) ? '(secret)' : value)
     const links = envRefs(ws).map((r): CheckoutLink => {
       const port = portOf(r.workspace, r.service) ?? null
       const has = r.key in written
       const status: LinkStatus =
         port === null ? 'unresolved' : !has || written[r.key] !== values[r.key] ? 'stale' : listening.has(port) ? 'ok' : 'down'
       const host = existsSync(r.workspace) ? hostFor(workspace(r.workspace), r.service) : undefined
-      return { ...r, port, status, ...(host ? { host } : {}), ...(status === 'stale' ? { written: has ? written[r.key] : null, expected: values[r.key] } : {}) }
+      return { ...r, port, status, ...(host ? { host } : {}), ...(status === 'stale' ? { written: shown(r.key, has ? written[r.key] : undefined), expected: shown(r.key, values[r.key]) ?? '' } : {}) }
     })
     // `PORT={port:api}` is how a service gets its own port: noise, unless `.env.local` got it wrong.
     return links.filter((l) => l.workspace !== ws.path || l.status === 'stale' || l.status === 'unresolved')

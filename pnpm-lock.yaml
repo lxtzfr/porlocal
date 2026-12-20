@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@lxtzfr/git-slot':
-        specifier: github:lxtzfr/git-slot#v7.0.0
-        version: https://codeload.github.com/lxtzfr/git-slot/tar.gz/c00e63fc72e5cf414773d89ade74bf9eab45ac5d
+        specifier: github:lxtzfr/git-slot#v7.4.0
+        version: https://codeload.github.com/lxtzfr/git-slot/tar.gz/e0bc85bda0d623cb75de3722d57cd2d0cf722956
     devDependencies:
       '@mantine/core':
         specifier: ^9.8.0
@@ -348,9 +348,9 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lxtzfr/git-slot@https://codeload.github.com/lxtzfr/git-slot/tar.gz/c00e63fc72e5cf414773d89ade74bf9eab45ac5d':
-    resolution: {tarball: https://codeload.github.com/lxtzfr/git-slot/tar.gz/c00e63fc72e5cf414773d89ade74bf9eab45ac5d}
-    version: 7.0.0
+  '@lxtzfr/git-slot@https://codeload.github.com/lxtzfr/git-slot/tar.gz/e0bc85bda0d623cb75de3722d57cd2d0cf722956':
+    resolution: {tarball: https://codeload.github.com/lxtzfr/git-slot/tar.gz/e0bc85bda0d623cb75de3722d57cd2d0cf722956}
+    version: 7.4.0
     engines: {node: '>=22'}
     hasBin: true
 
@@ -1825,7 +1825,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lxtzfr/git-slot@https://codeload.github.com/lxtzfr/git-slot/tar.gz/c00e63fc72e5cf414773d89ade74bf9eab45ac5d': {}
+  '@lxtzfr/git-slot@https://codeload.github.com/lxtzfr/git-slot/tar.gz/e0bc85bda0d623cb75de3722d57cd2d0cf722956': {}
 
   '@mantine/core@9.8.0(@mantine/hooks@9.8.0(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
