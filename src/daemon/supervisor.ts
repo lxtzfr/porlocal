@@ -34,6 +34,8 @@ export class UserError extends Error {}
 
 const DEFAULT_GRACE_MS = 30_000
 const READY_TIMEOUT_MS = 90_000
+// A service declaring no port (a library watcher) listens on nothing: ready once it ran this long without exiting.
+const PORTLESS_SETTLE_MS = 2_000
 const LOG_ROTATE_BYTES = 10 * 1024 * 1024
 /** The processes through which Docker publishes a container's port (Docker Desktop, WSL, Linux). */
 const DOCKER = /^(com\.docker\.backend|com\.docker\.vpnkit|vpnkit|wslrelay|docker-proxy|dockerd|rootlesskit)(\.exe)?$/i
@@ -331,6 +333,7 @@ export class Supervisor {
 
     // Free port or not: a left-over watcher of this checkout rebuilds and takes it back at its next file change.
     const stop = req.cmd ? undefined : ws.services[req.service]?.stop
+    const portless = !req.cmd && ws.services[req.service] !== undefined && !ws.services[req.service]?.port
     let leftOver = stop ? [] : leftOverOf(this.zombies(), ws.path, cmd)
     const before = this.find(id)
     if (before && leftOver.length) {
@@ -407,6 +410,7 @@ export class Supervisor {
       status: 'starting',
       startedAt: Date.now(),
       logFile,
+      ...(portless ? { portless: true } : {}),
     }
     this.state.processes = [...this.state.processes.filter((p) => p.id !== id), managed]
     this.children.set(id, child)
@@ -428,6 +432,15 @@ export class Supervisor {
 
     // Its command first: an image being pulled listens on nothing for longer than the ready timeout.
     if (stop && (await exited) !== 0) return { ...managed, notes }
+    if (portless) {
+      await Promise.race([exited, new Promise((r) => setTimeout(r, PORTLESS_SETTLE_MS))])
+      if (managed.status === 'starting') {
+        managed.status = 'ready'
+        this.log.info(`${name}: running (no port)`)
+        this.save()
+      }
+      return { ...managed, notes }
+    }
     const ready = await waitListening(port, READY_TIMEOUT_MS, () => managed.status === 'starting')
     if (ready && managed.status === 'starting') {
       // Any listener makes the port busy: ready only when it is ours (our tree), else a foreign one took it.
@@ -534,7 +547,7 @@ export class Supervisor {
 
   // The `run` waiting for its port went with the previous daemon.
   private async checkStarted(p: Managed): Promise<void> {
-    if ((await isFree(p.port)) || p.status !== 'starting') return
+    if ((!p.portless && (await isFree(p.port))) || p.status !== 'starting') return
     p.status = 'ready'
     this.log.info(`${p.name}: listening on ${p.port}`)
     this.save()

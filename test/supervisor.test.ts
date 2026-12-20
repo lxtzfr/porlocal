@@ -38,7 +38,15 @@ writeFileSync(stopper, `process.kill(Number(require('node:fs').readFileSync(${JS
 const infra = repo(join(root, 'ws'), 'infra', { services: { db: { port: INFRA_PORT, run: `node "${starter}"`, stop: `node "${stopper}"` } } })
 
 const NEEDS_PORT = base + 3
-const app = repo(join(root, 'ws'), 'app', { services: { api: { port: NEEDS_PORT, run: serve, needs: ['infra/db'] }, loop: { run: serve, needs: ['loop'] } } })
+const watcher = join(root, 'watch.js')
+writeFileSync(watcher, 'setInterval(() => {}, 1000)\n')
+const app = repo(join(root, 'ws'), 'app', {
+  services: {
+    api: { port: NEEDS_PORT, run: serve, needs: ['infra/db', 'lib'] },
+    lib: { run: `node "${watcher}"` },
+    loop: { run: serve, needs: ['loop'] },
+  },
+})
 
 const sup = new Supervisor(silent)
 const held: Server[] = []
@@ -143,6 +151,8 @@ describe('supervisor', { timeout: 60_000 }, () => {
     expect(p.status).toBe('ready')
     const db = () => sup.state.processes.find((x) => x.service === 'db')!
     expect(db().status).toBe('ready')
+    const lib = () => sup.state.processes.find((x) => x.service === 'lib')!
+    expect(lib().status).toBe('ready') // a watcher with no port: ready without listening
 
     sup.stop(db().id)
     await until(() => isFree(INFRA_PORT))
@@ -151,6 +161,7 @@ describe('supervisor', { timeout: 60_000 }, () => {
 
     await expect(sup.run({ ...request, service: 'loop' })).rejects.toThrow('needs cycle')
     sup.stop(p.id)
+    sup.stop(lib().id)
     sup.stop(db().id)
     await until(() => isFree(INFRA_PORT))
   })

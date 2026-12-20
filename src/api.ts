@@ -46,6 +46,8 @@ export interface Managed {
   stopReason?: string
   startedAt: number
   logFile: string
+  /** Declares no port (a watcher): ready once started, never waited on a port. */
+  portless?: boolean
   adopted?: boolean
   /** Top of the dev command's process tree (a watcher outlives the server it restarts under it). */
   root?: number
